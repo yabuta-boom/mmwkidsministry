@@ -1,0 +1,108 @@
+import { ClassGroupLabel } from './ageGroups';
+
+export type GoalType = 'children' | 'school_build' | 'classroom_renovation';
+
+export type MembershipPlanType = 'monthly_partner' | 'covenant_builder';
+
+export interface MemberUser {
+  id: string;
+  name: string;
+  email: string;
+  plan: MembershipPlanType;
+  monthlyPledge: number;
+  joinedDate: string;
+  status: 'active' | 'paused';
+  totalContributed: number;
+  badge: string;
+  phone?: string;
+  location?: string;
+}
+
+export interface Donation {
+  id: string;
+  name: string;
+  amount: number;
+  goal: GoalType;
+  message?: string;
+  timestamp: string; // ISO string
+  isAnonymous: boolean;
+  paymentMethod?: string;
+  paymentCurrency?: string;
+}
+
+export interface PaymentProof {
+  id: string;
+  donorName: string;
+  amount: number;
+  goal: GoalType;
+  message?: string;
+  channel: string;
+  screenshot: string; // base64 data URL
+  timestamp: string; // ISO string
+  status: 'received' | 'verified';
+}
+
+export interface MembershipRequest {
+  id: string;
+  memberType: 'person' | 'organization';
+  name: string;
+  phone: string;
+  email?: string;
+  amount: number;
+  currency: 'ETB' | 'USD';
+  frequency: 'monthly' | 'yearly' | 'three_months';
+  givingLocation: 'ethiopia' | 'foreign';
+  bank: 'awash' | 'berhan';
+  screenshot?: string; // base64 data URL of the bank transfer proof
+  timestamp: string; // ISO string
+  status: 'new' | 'contacted';
+}
+
+export interface ChildProfile {
+  id: string;
+  name: string;
+  age: number;
+  grade: string;
+  classCategory: ClassGroupLabel;
+  dream: string;
+  favoriteVerse: string;
+  hobby: string;
+  story: string;
+  avatarSeed: string; // seed for picsum or avatar URL
+  photoUrl?: string; // custom image or photo URL
+  sponsoredMonthly: boolean;
+  sponsorName?: string;
+  needs: string[];
+  // Optional Amharic translations of the profile text (fall back to the English fields)
+  gradeAm?: string;
+  dreamAm?: string;
+  favoriteVerseAm?: string;
+  hobbyAm?: string;
+  storyAm?: string;
+  needsAm?: string[];
+}
+
+export interface CampaignGoal {
+  id: GoalType;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  description: string;
+  targetAmount: number;
+  currentRaised: number;
+  keyNeeds: { item: string; cost: number; period: string }[];
+}
+
+export interface PrayerPost {
+  id: string;
+  author: string;
+  location: string;
+  message: string;
+  timestamp: string;
+  likes: number;
+  sticker: 'heart' | 'pray' | 'star' | 'cross' | 'sun';
+  // Optional Amharic translations (fall back to the English fields)
+  messageAm?: string;
+  locationAm?: string;
+  authorAm?: string;
+}

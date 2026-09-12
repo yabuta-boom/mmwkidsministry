@@ -1,0 +1,6 @@
+{
+  "name": "MMW Sunday School",
+  "description": "An interactive digital fundraising platform to support over 100 vulnerable children at Meshualkia Full Gospel Sunday School with food, clothes, and education.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
