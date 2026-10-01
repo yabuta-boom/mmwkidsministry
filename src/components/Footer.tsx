@@ -96,8 +96,8 @@ export default function Footer({
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
-              <a href="mailto:sundayschool@meshualkia.church" className="break-all text-slate-400 hover:text-white underline-offset-2 hover:underline transition-colors min-h-11 inline-flex items-center">
-                sundayschool@meshualkia.church
+              <a href="mailto:mmwsundayschool@gmail.com" className="break-all text-slate-400 hover:text-white underline-offset-2 hover:underline transition-colors min-h-11 inline-flex items-center">
+                mmwsundayschool@gmail.com
               </a>
             </li>
             <li className="flex items-center gap-2.5">

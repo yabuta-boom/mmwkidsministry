@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { MembershipRequest } from '../types';
+import { currentCycle, missedCycleKeys } from '../givingCycles';
+import { isAdminCredentials } from '../adminAuth';
 import { FlagIcon } from '../flagIcons';
 import {
   X, Landmark, Copy, Check, User, Building2, Phone, Mail, HandHeart, ShieldCheck,
@@ -15,6 +17,7 @@ interface MembershipPortalProps {
   onClose: () => void;
   onOpenAdmin: () => void;
   onSubmitRequest: (request: MembershipRequest) => void;
+  onUpdateRequest: (request: MembershipRequest) => void;
   membershipRequests: MembershipRequest[];
 }
 
@@ -66,35 +69,23 @@ const detectDefaultDial = (): string => {
   }
 };
 
-type MemberType = 'person' | 'organization';
-type Currency = 'ETB' | 'USD';
-type Frequency = 'monthly' | 'yearly' | 'three_months';
-type GivingLocation = 'ethiopia' | 'foreign';
-
-export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmitRequest, membershipRequests }: MembershipPortalProps) {
-  const { language } = useLanguage();
-  const am = language === 'am';
-
-  const [portalMode, setPortalMode] = useState<'join' | 'login'>('join');
-  const [loggedInMember, setLoggedInMember] = useState<MembershipRequest | null>(null);
-  const [loginEmailInput, setLoginEmailInput] = useState('');
-  const [loginPhoneInput, setLoginPhoneInput] = useState('');
-  const [showLoginPhone, setShowLoginPhone] = useState(false);
-  const [loginError, setLoginError] = useState(false);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [memberType, setMemberType] = useState<MemberType>('person');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [phoneDial, setPhoneDial] = useState<string>(() => detectDefaultDial());
-  const [dialOpen, setDialOpen] = useState(false);
-  const [dialRef, setDialRef] = useState<HTMLDivElement | null>(null);
-
-  useLockBodyScroll(isOpen);
+/** Country + dial code dropdown, shared by the join form and the member login. */
+function DialCodePicker({
+  value,
+  onChange,
+  am
+}: {
+  value: string;
+  onChange: (code: string) => void;
+  am: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!dialOpen) return;
+    if (!open) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (dialRef && !dialRef.contains(e.target as Node)) setDialOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('touchstart', onDown);
@@ -102,7 +93,75 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('touchstart', onDown);
     };
-  }, [dialOpen, dialRef]);
+  }, [open]);
+
+  return (
+    <div className="relative shrink-0" ref={wrapRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={am ? 'የአገር ስልክ ኮድ ይምረጡ' : 'Select country dialing code'}
+        className="input appearance-none pl-3 pr-8 min-w-[118px] font-semibold cursor-pointer bg-white min-h-11 inline-flex items-center justify-between gap-2"
+      >
+        <span className="inline-flex items-center gap-2">
+          <FlagIcon iso={PHONE_CODES.find((c) => c.code === value)?.flag || 'et'} className="rounded-[3px] shadow-sm" />
+          <span>+{value}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div role="listbox" aria-label={am ? 'የአገር ስልክ ኮድ' : 'Country dialing code'} className="absolute left-0 top-full mt-1 w-72 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-20 p-1.5">
+          {PHONE_CODES.map((c) => {
+            const selected = c.code === value;
+            return (
+              <button
+                key={`${c.code}-${c.name}`}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => { onChange(c.code); setOpen(false); }}
+                className={`w-full flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${selected ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'}`}
+              >
+                <FlagIcon iso={c.flag} className="rounded-[3px] shadow-sm shrink-0" />
+                <span className="flex-1 text-left">{c.name}</span>
+                <span className="text-slate-400 font-bold">+{c.code}</span>
+                {selected && <Check className="w-4 h-4 text-indigo-600" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type MemberType = 'person' | 'organization';
+type Currency = 'ETB' | 'USD';
+type Frequency = 'monthly' | 'yearly' | 'three_months';
+type GivingLocation = 'ethiopia' | 'foreign';
+
+export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmitRequest, onUpdateRequest, membershipRequests }: MembershipPortalProps) {
+  const { language } = useLanguage();
+  const am = language === 'am';
+
+  const [portalMode, setPortalMode] = useState<'join' | 'login'>('join');
+  const [loggedInMember, setLoggedInMember] = useState<MembershipRequest | null>(null);
+  const [loginEmailInput, setLoginEmailInput] = useState('');
+  const [loginPhoneInput, setLoginPhoneInput] = useState('');
+  const [loginDial, setLoginDial] = useState<string>(() => detectDefaultDial());
+  const [showLoginPhone, setShowLoginPhone] = useState(false);
+  const [loginError, setLoginError] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [memberType, setMemberType] = useState<MemberType>('person');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [phoneDial, setPhoneDial] = useState<string>(() => detectDefaultDial());
+
+  useLockBodyScroll(isOpen);
+
   const [email, setEmail] = useState('');
   const [currency, setCurrency] = useState<Currency>('ETB');
   const [amount, setAmount] = useState('');
@@ -113,6 +172,13 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Compact recurring-giving widget on the member dashboard
+  const [giveAmount, setGiveAmount] = useState('');
+  const [giveShot, setGiveShot] = useState<string | null>(null);
+  const [editingCycle, setEditingCycle] = useState(false);
+  const [giveError, setGiveError] = useState('');
+  const cycleFileRef = useRef<HTMLInputElement>(null);
 
   // Reset the form each time the portal is opened
   useEffect(() => {
@@ -135,6 +201,10 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
       setCopiedId(null);
       setScreenshot(null);
       setFileName('');
+      setGiveShot(null);
+      setGiveAmount('');
+      setEditingCycle(false);
+      setGiveError('');
     }
   }, [isOpen]);
 
@@ -180,12 +250,35 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
     setStep(2);
   };
 
-  const normalizePhone = (p: string) => p.trim().replace(/[\s\-().]/g, '').replace(/^\+251/, '0');
+  // Reduce a phone to bare digits with any international prefix removed, so
+  // "+251 91…" / "091…" / "25191…" all compare equal.
+  const normalizePhone = (p: string) => {
+    let digits = p.trim().replace(/[^\d]/g, '');
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0')) digits = digits.slice(1);
+    const dial = new Set(PHONE_CODES.map((c) => c.code));
+    for (const code of PHONE_CODES.map((c) => c.code).sort((a, b) => b.length - a.length)) {
+      if (dial.has(code) && digits.startsWith(code) && digits.length > code.length) {
+        digits = digits.slice(code.length);
+        break;
+      }
+    }
+    return digits;
+  };
 
   const handleMemberLogin = (e: React.FormEvent) => {
     e.preventDefault();
     const emailNorm = loginEmailInput.trim().toLowerCase();
     const phoneNorm = normalizePhone(loginPhoneInput);
+
+    // The church administrator uses this same form: matching credentials go
+    // straight through to the admin dashboard.
+    if (isAdminCredentials(loginEmailInput, loginPhoneInput)) {
+      setLoginError(false);
+      onOpenAdmin();
+      return;
+    }
+
     const match = (membershipRequests || []).find(
       (r) => (r.email || '').trim().toLowerCase() === emailNorm && normalizePhone(r.phone) === phoneNorm
     );
@@ -208,6 +301,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
       phone: intlPhone,
       email: email.trim() || undefined,
       amount: parseFloat(amount) || 0,
+      monthlyPledge: parseFloat(amount) || 0,
       currency,
       frequency,
       givingLocation,
@@ -215,9 +309,36 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
       screenshot,
       timestamp: new Date().toISOString(),
       status: 'new',
+      givingLog: [],
     };
     onSubmitRequest(request);
     setStep(3);
+  };
+
+  // Records this cycle's gift on the member's own record. A screenshot is required.
+  const submitCycleGiving = () => {
+    const member = loggedInMember;
+    if (!member) return;
+    if (!giveShot) {
+      setGiveError(am ? 'እባክዎ ስክሪንሾት ያክሉ።' : 'Please attach a screenshot.');
+      return;
+    }
+    const parsed = parseFloat(giveAmount);
+    if (!giveAmount.trim() || Number.isNaN(parsed) || parsed <= 0) {
+      setGiveError(am ? 'ትክክል መጠን ያስገቡ።' : 'Enter a valid amount.');
+      return;
+    }
+    const cycle = currentCycle(member.frequency, member.timestamp);
+    const log = [
+      ...(member.givingLog || []).filter((r) => r.cycleKey !== cycle.key),
+      { cycleKey: cycle.key, amount: parsed, currency: member.currency, screenshot: giveShot, timestamp: new Date().toISOString() }
+    ];
+    onUpdateRequest({ ...member, monthlyPledge: parsed, givingLog: log });
+    setLoggedInMember({ ...member, monthlyPledge: parsed, givingLog: log });
+    setGiveShot(null);
+    setGiveAmount('');
+    setEditingCycle(false);
+    setGiveError('');
   };
 
   const segmentedClass = (active: boolean) =>
@@ -352,6 +473,117 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                     </div>
                   </div>
 
+                  {/* Recurring giving — pops up automatically every cycle */}
+                  {(() => {
+                    const cycle = currentCycle(m.frequency, m.timestamp);
+                    const record = (m.givingLog || []).find((r) => r.cycleKey === cycle.key);
+                    const overdue = missedCycleKeys(m.frequency, m.timestamp, m.givingLog).length;
+                    const suggested = m.monthlyPledge ?? m.amount;
+                    const title = m.frequency === 'yearly'
+                      ? (am ? 'የዚህ ዓመት ርክብ' : 'Give for this year')
+                      : m.frequency === 'three_months'
+                        ? (am ? 'የዚህ 3 ወር ርክብ' : 'Give for this 3 months')
+                        : (am ? 'የዚህ ወር ርክብ' : 'Give for this month');
+
+                    if (record) {
+                      return (
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex items-center gap-2.5">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                          <p className="text-xs font-bold text-emerald-900 min-w-0 flex-1">
+                            {am ? `${title} — ተልኳል` : `${title} — received`}
+                            <span className="font-medium text-emerald-700"> · {record.amount.toLocaleString()} {record.currency}</span>
+                          </p>
+                          <span className="text-[10px] font-bold text-emerald-700/70 tabular-nums shrink-0">
+                            {new Date(cycle.end).toLocaleDateString()}
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <HandHeart className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />
+                          <p className="text-xs font-black text-slate-900 min-w-0 flex-1 truncate">
+                            {title}
+                            {overdue > 0 && (
+                              <span className="ml-1.5 font-bold text-amber-700">
+                                ({am ? `${overdue} ወር ያልተከፈለ` : `${overdue} missed`})
+                              </span>
+                            )}
+                          </p>
+                          {editingCycle ? (
+                            <input
+                              type="number"
+                              min={0}
+                              value={giveAmount}
+                              onChange={(e) => setGiveAmount(e.target.value)}
+                              className="w-20 h-8 px-2 text-xs font-bold text-slate-900 rounded-lg border border-slate-300 text-right shrink-0"
+                              aria-label={am ? 'የልገሳ መጠን' : 'Gift amount'}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => { setGiveAmount(String(suggested)); setEditingCycle(true); }}
+                              className="h-8 px-2.5 rounded-lg text-xs font-black text-indigo-700 tabular-nums hover:bg-indigo-100 shrink-0"
+                              title={am ? 'መጠኑን ያስተካክሉ' : 'Change amount'}
+                            >
+                              {suggested.toLocaleString()} {m.currency}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => cycleFileRef.current?.click()}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                              giveShot ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-500 border border-slate-200 hover:text-indigo-600'
+                            }`}
+                            aria-label={am ? 'የልገሳ ስክሪንሾት ያክሉ' : 'Attach donation screenshot'}
+                            title={am ? 'ስክሪንሾት ያክሉ' : 'Attach screenshot (required)'}
+                          >
+                            {giveShot ? <Check className="w-4 h-4" aria-hidden="true" /> : <ImagePlus className="w-4 h-4" aria-hidden="true" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={submitCycleGiving}
+                            className="h-8 px-3 rounded-lg bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shrink-0"
+                          >
+                            {am ? 'ክፈል' : 'Give'}
+                          </button>
+                          {giveShot && (
+                            <button
+                              type="button"
+                              onClick={() => setGiveShot(null)}
+                              className="w-6 h-6 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0"
+                              aria-label={am ? 'ስክሪንሾት አስወግድ' : 'Remove screenshot'}
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          ref={cycleFileRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            const reader = new FileReader();
+                            reader.onload = () => setGiveShot(reader.result as string);
+                            reader.readAsDataURL(f);
+                          }}
+                          className="hidden"
+                          aria-label={am ? 'የልገሳ ስክሪንሾት' : 'Donation screenshot'}
+                        />
+                        {!giveShot && (
+                          <p className="mt-1 pl-6 text-[10px] font-medium text-amber-700">
+                            {am ? 'የልገሳ ስክሪንሾት ያስገቡ' : 'Screenshot required to send'}
+                          </p>
+                        )}
+                        {giveError && <p className="mt-1 pl-6 text-[10px] font-bold text-red-600">{giveError}</p>}
+                      </div>
+                    );
+                  })()}
+
                   <button
                     onClick={() => {
                       setLoggedInMember(null);
@@ -404,9 +636,9 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                 /* MEMBER LOGIN */
                 <div className="max-w-md mx-auto space-y-4">
                   <div className="text-center space-y-1.5">
-                    <h3 className="text-xl font-extrabold text-slate-900">{am ? 'የአባል መግቢያ' : 'Member Login'}</h3>
+                    <h3 className="text-xl font-extrabold text-slate-900">{am ? 'መግቢያ' : 'Sign In'}</h3>
                     <p className="text-sm text-slate-500 font-medium">
-                      {am ? 'የተመዘገቡበትን ኢሜይል እና ስልክ ቁጥር ያስገቡ።' : 'Sign in with the email & phone number you registered with.'}
+                      {am ? 'እንደ አባል ወይም እንደ አስተዳዳሪ ይግቡ።' : 'Sign in as a member or as the church administrator.'}
                     </p>
                   </div>
 
@@ -428,43 +660,46 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                     </div>
 
                     <div>
-                      <label htmlFor="member-login-phone" className="label">{am ? 'ስልክ ቁጥር (የይለፍ ቃል)' : 'Phone Number (Password)'} *</label>
-                      <div className="relative">
-                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                        <input
-                          id="member-login-phone"
-                          type={showLoginPhone ? 'text' : 'password'}
-                          required
-                          value={loginPhoneInput}
-                          onChange={(e) => { setLoginPhoneInput(e.target.value); setLoginError(false); }}
-                          placeholder="+251 91 123 4567"
-                          autoComplete="tel"
-                          className="input pl-10 pr-11"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowLoginPhone((s) => !s)}
-                          aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                        >
-                          {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                        </button>
+                      <label htmlFor="member-login-phone" className="label">{am ? 'ስልክ ቁጥር' : 'Phone Number'} *</label>
+                      <div className="flex gap-2">
+                        <DialCodePicker value={loginDial} onChange={setLoginDial} am={am} />
+                        <div className="relative flex-1 min-w-0">
+                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                          <input
+                            id="member-login-phone"
+                            type={showLoginPhone ? 'text' : 'password'}
+                            required
+                            value={loginPhoneInput}
+                            onChange={(e) => { setLoginPhoneInput(e.target.value); setLoginError(false); }}
+                            placeholder={am ? '9 10 000 000' : '910 000 000'}
+                            autoComplete="tel"
+                            className="input pl-10 pr-11"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPhone((s) => !s)}
+                            aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                          </button>
+                        </div>
                       </div>
                       <p className="text-[11px] text-slate-400 font-medium mt-1">
-                        {am ? 'የይለፍ ቃልዎ የተመዘገቡበት ስልክ ቁጥርዎ ነው።' : 'Your password is the phone number you registered with.'}
+                        {am ? 'የተመዘገቡበት ስልክ ቁጥርዎን ያስገቡ።' : 'Enter the phone number you registered with.'}
                       </p>
                     </div>
 
                     {loginError && (
                       <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
                         {am
-                          ? 'በዚህ ኢሜይል እና ስልክ የተመዘገበ አባል አልተገኘም። የአባል መግቢያ የሚሰራው እዚህ ላይ በፊት አባል በሆኑበት ኢሜይልና ስልክ ነው። አስተዳዳሪ ከሆኑ ከታች ያለውን የአስተዳዳሪ አዝራር ይጠቀሙ።'
-                          : 'No member found with that email & phone. Member login only works with the email and phone you used when you registered on this device. Are you the church admin? Use the Admin button below.'}
+                          ? 'ይህ ኢሜይል እና የይለፍ ቃል አይዛመድም። እንደ አባል የተመዘገቡበት ኢሜይልና ስልክ ይጠቀሙ፤ እንደ አስተዳዳሪ ደግሞ የአስተዳዳሪ መረጃዎችን ይጠቀሙ።'
+                          : 'Email or password not recognized. Use the email & phone number you registered with as a member, or the administrator credentials for the admin dashboard.'}
                       </div>
                     )}
 
                     <button type="submit" className="btn btn-lg btn-primary w-full rounded-xl">
-                      {am ? 'ወደ መለያዬ ግባ' : 'Login to My Account'}
+                      {am ? 'ግባ' : 'Sign In'}
                     </button>
                   </form>
 
@@ -474,22 +709,6 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                       {am ? 'አባል ይሁኑ' : 'Become a Member'}
                     </button>
                   </p>
-
-                  {/* Admin shortcut so the two logins are never confused */}
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
-                    <p className="text-xs font-bold text-amber-900 uppercase tracking-wider">
-                      {am ? 'የቤተክርስቲያን አስተዳዳሪ?' : 'Are you the church administrator?'}
-                    </p>
-                    <p className="text-xs text-amber-800 font-normal">
-                      {am
-                        ? 'የአስተዳዳሪ መግቢያ የተለየ ነው — እዚህ ይግቡ፦'
-                        : 'The admin dashboard has its own login — sign in here:'}
-                    </p>
-                    <button type="button" onClick={onOpenAdmin} className="btn btn-sm min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white w-full rounded-xl">
-                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                      {am ? 'ወደ አስተዳዳሪ ዳሽቦርድ ይግቡ' : 'Open Admin Dashboard Login'}
-                    </button>
-                  </div>
                 </div>
               ) : step === 3 ? (
             /* STEP 3: CONGRATULATIONS */
@@ -740,45 +959,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                 <div>
                   <label htmlFor="member-phone" className="label">{am ? 'ስልክ ቁጥር' : 'Phone Number'} *</label>
                   <div className="flex gap-2">
-                    <div className="relative shrink-0" ref={setDialRef}>
-                      <button
-                        type="button"
-                        onClick={() => setDialOpen((o) => !o)}
-                        aria-haspopup="listbox"
-                        aria-expanded={dialOpen}
-                        aria-label={am ? 'የአገር ስልክ ኮድ ይምረጡ' : 'Select country dialing code'}
-                        className="input appearance-none pl-3 pr-8 min-w-[122px] font-semibold cursor-pointer bg-white min-h-11 inline-flex items-center justify-between gap-2"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <FlagIcon iso={PHONE_CODES.find((c) => c.code === phoneDial)?.flag || 'et'} className="rounded-[3px] shadow-sm" />
-                          <span>+{phoneDial}</span>
-                        </span>
-                        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${dialOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-                      </button>
-
-                      {dialOpen && (
-                        <div role="listbox" aria-label={am ? 'የአገር ስልክ ኮድ' : 'Country dialing code'} className="absolute left-0 top-full mt-1 w-72 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-20 p-1.5">
-                          {PHONE_CODES.map((c) => {
-                            const selected = c.code === phoneDial;
-                            return (
-                              <button
-                                key={`${c.code}-${c.name}`}
-                                type="button"
-                                role="option"
-                                aria-selected={selected}
-                                onClick={() => { setPhoneDial(c.code); setDialOpen(false); }}
-                                className={`w-full flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${selected ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'}`}
-                              >
-                                <FlagIcon iso={c.flag} className="rounded-[3px] shadow-sm shrink-0" />
-                                <span className="flex-1 text-left">{c.name}</span>
-                                <span className="text-slate-400 font-bold">+{c.code}</span>
-                                {selected && <Check className="w-4 h-4 text-indigo-600" aria-hidden="true" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
+                    <DialCodePicker value={phoneDial} onChange={setPhoneDial} am={am} />
                     <div className="relative flex-1 min-w-0">
                       <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input

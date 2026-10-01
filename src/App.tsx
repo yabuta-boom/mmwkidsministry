@@ -154,6 +154,12 @@ export default function App() {
     saveToStorage(totalRaised, donorCount, childrenList, prayers, updated);
   };
 
+  const handleUpdatePrayer = (updatedPrayer: PrayerPost) => {
+    const updated = prayers.map((p) => (p.id === updatedPrayer.id ? updatedPrayer : p));
+    setPrayers(updated);
+    saveToStorage(totalRaised, donorCount, childrenList, updated, donations);
+  };
+
   const handleDeletePrayer = (id: string) => {
     const updated = prayers.filter(p => p.id !== id);
     setPrayers(updated);
@@ -367,6 +373,7 @@ export default function App() {
             setIsAdminOpen(true);
           }}
           onSubmitRequest={handleAddMembershipRequest}
+          onUpdateRequest={handleUpdateMembershipRequest}
           membershipRequests={membershipRequests}
         />
       </Suspense>
@@ -396,6 +403,9 @@ export default function App() {
           membershipRequests={membershipRequests}
           onUpdateMembershipRequest={handleUpdateMembershipRequest}
           onDeleteMembershipRequest={handleDeleteMembershipRequest}
+          prayers={prayers}
+          onUpdatePrayer={handleUpdatePrayer}
+          onDeletePrayer={handleDeletePrayer}
           onNavigateTab={(tab) => {
             setIsAdminOpen(false);
             setActiveTab(tab as any);

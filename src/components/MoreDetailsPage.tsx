@@ -87,6 +87,29 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
       ]
     },
     {
+      id: 'sunday_school' as GoalType,
+      number: language === 'am' ? 'ምድብ 4' : 'Category 4',
+      title: language === 'am' ? 'የመሿለኪያ ሰንበት ትምህርት አገልግሎት' : 'Sunday School Ministry',
+      subtitle: language === 'am'
+        ? 'በአዲስ አበባ ከ100 በላይ ህፃናትን በክርስቲያናዊ ትምህርት፣ በትምህርት ቁሳቁስና ልብስ በመደገፍ እና የተወሰነ የመንግሥት አካዳሚ በመገንባት ላይ እንገኛለን።'
+        : 'Supporting 100+ children in Addis Ababa with Christian education, school supplies and uniforms, and running a government-accredited academy.',
+      icon: BookMarked,
+      color: 'emerald',
+      image: sundaySchoolHeroImg,
+      target: '$12,000 USD (1,200,000 ETB)',
+      highlights: language === 'am' ? [
+        'በአዲስ አበባ ከ100 በላይ ህፃናትን የክርስቲያናዊ ትምህርት በመስጠት',
+        'የትምህርት ቁሳቁሶችን በመስጠት',
+        'የትምህርት ልብሶችን በመዘጋጀት',
+        'የመንግሥት አካዳሚ ያለው አካዳሚ በመገንባት'
+      ] : [
+        'Christian education for 100+ children in Addis Ababa',
+        'School supplies and learning materials for every child',
+        'School uniforms prepared for every student',
+        'Running a government-accredited academy'
+      ]
+    },
+    {
       id: 'governance' as const,
       number: language === 'am' ? 'አስተዳደርና ታማኝነት' : 'Governance & Trust',
       title: language === 'am' ? 'የገንዘብ ታማኝነትና የቤተክርስቲያን የበላይ ቁጥጥር' : 'Financial Integrity, Transparency & Board Oversight',
@@ -185,6 +208,33 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
       };
     }
 
+    if (type === 'sunday_school') {
+      return {
+        title: language === 'am' ? 'ምድብ 4፡ የመሿለኪያ ሰንበት ትምህርት አገልግሎት' : 'Category 4: Sunday School Ministry',
+        vision: language === 'am'
+          ? 'በአዲስ አበባ ከ100 በላይ ህፃናትን በክርስቲያናዊ ትምህርት በመስጠት፣ በትምህርት ቁሳቁሶችና ልብስ በመደገፍ እና የተወሰነ የመንግሥት አካዳሚ በመገንባት ላይ እንገኛለን። እያንዳንዱ ልጅ የክርስቲያናዊ ትምህርት ያግናል፣ የትምህርት ቁሳቁስ ያገኛል፣ የተዘጋጅበት የትምህርት ልብስ ይለበላል፣ እና ትምህርቱ በመንግሥት የተሰጠ አካዳሚ ይሆናል።'
+          : 'We support more than 100 children in Addis Ababa with Christian education, school supplies and uniforms, and we run a government-accredited academy. Every child gets Christian teaching, the learning materials they need, a properly prepared school uniform, and an education the government recognises.',
+        pillars: language === 'am' ? [
+          { name: '1. የክርስቲያናዊ ትምህርት', desc: 'ከ100 በላይ ህፃናት የቤተመጸሐፍ ትምህርት በእያንዳንዱ እሁድ ይሰጣሉ።' },
+          { name: '2. የትምህርት ቁሳቁስ', desc: 'ለእያንዳንዱ ህፃን መጽሐፍ፣ ማስተካከያ መጽሐፍና የትምህርት መሳሪያዎች ይሰጣሉ።' },
+          { name: '3. የትምህርት ልብስና ጫማ', desc: 'ለእያንዳንዱ ተማሪ ተገቢ የተዘጋጀበት የትምህርት ልብስና ጫማ ይዘጋጃሉ።' },
+          { name: '4. የመንግሥት አካዳሚ', desc: 'ትምህርቱ ከመንግሥት የተሰጠ የአካዳሚ ሥራ ጋር ይሰጣል፤ ስለዚህ የህፃናቱ ትምህርት በሪፖርት ይታወቃል።' }
+        ] : [
+          { name: '1. Christian Education', desc: 'More than 100 children receive Bible and spiritual teaching every Sunday.' },
+          { name: '2. School Supplies', desc: 'Every child receives textbooks, exercise books, and learning materials.' },
+          { name: '3. School Uniforms', desc: 'Every student gets a properly fitted school uniform and shoes.' },
+          { name: '4. Government Accreditation', desc: 'The school holds recognition from the government, so the children’s education is fully certified.' }
+        ],
+        faq: language === 'am' ? [
+          { q: 'መቼ ይሰጣል?', a: 'ለእያንዳንዱ ህፃን የትምህርት ቁሳቁስና የልብስ ወጪ በየሩብ አመት ይሰጣሉ።' },
+          { q: 'አካዳሚው ከመንግሥት ያገኝው ነው?', a: 'አዎ። ትምህርቱ የመንግሥት የአካዳሚ ስር ይመዘገባል፤ ስለዚህ ህፃናቶቻችን ያለው ትምህርት በሪፖርት ይታወቃል።' }
+        ] : [
+          { q: 'When is support given?', a: 'School supplies and uniforms are provided to every child each term.' },
+          { q: 'Is the academy recognised by the government?', a: 'Yes. The school is registered under government accreditation, so the children’s education is fully recognised.' }
+        ]
+      };
+    }
+
     return {
       title: language === 'am' ? 'አስተዳደር፣ የገንዘብ ታማኝነትና ግልጽነት' : 'Governance, Financial Integrity & Transparency',
       vision: language === 'am' ? 'የመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን በእያንዳንዱ ስጦታ ላይ ቅዱስ የመጽሐፍ ቅዱስ አስተዳደርን ትጠብቃለች። የተለገሰው እያንዳንዱ የኢትዮጵያ ብርና የአሜሪካ ዶላር በየአብስራ መክብብና በቤተክርስቲያኑ የገንዘብ ሽማግሌዎች ቀጥተኛ ቁጥጥር ስር በማዕከላዊ መዝገባችን ይመዘገባል።' : 'Meshualkia Full Gospel Church maintains sacred biblical stewardship over every gift. Every Ethiopian Birr and US Dollar donated is recorded in our central ledger under the direct supervision of Yeabsira Mekbib and the Church Finance Elders.',
@@ -204,15 +254,15 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
         <div className="text-center max-w-3xl mx-auto space-y-5">
           <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? (
-              <>የ<span className="text-indigo-600">3ቱ ዋና ፕሮጀክቶች</span> ዝርዝር እቅድ</>
+              <>የ<span className="text-indigo-600">4ቱ ዋና ፕሮጀክቶች</span> ዝርዝር እቅድ</>
             ) : (
-              <>Comprehensive Blueprint of Our <span className="text-indigo-600">3 Core Projects</span></>
+              <>Comprehensive Blueprint of Our <span className="text-indigo-600">4 Core Projects</span></>
             )}
           </h1>
           <p className="text-base text-slate-600 leading-relaxed font-normal">
             {language === 'am'
-              ? 'በተሟላ እምነት ለመስጠት፣ ከ3ቱ የስጦታ ዘመቻዎች በስተጀርባ ያለውን ዝርዝር ራዕይ፣ የገንዘብ ክፍፍል እና መንፈሳዊ ዓላማ ይመልከቱ። ሙሉ ማብራሪያውን ለመክፈት ማንኛውንም ካርድ ይጫኑ።'
-              : 'To give with complete trust, explore the detailed vision, financial allocation, and spiritual purpose behind each of our 3 dedicated donation categories. Click any card below to open its full explanation.'}
+              ? 'በተሟላ እምነት ለመስጠት፣ ከ4ቱ የስጦታ ዘመቻዎች በስተጀርባ ያለውን ዝርዝር ራዕይ፣ የገንዘብ ክፍፍል እና መንፈሳዊ ዓላማ ይመልከቱ። ሙሉ ማብራሪያውን ለመክፈት ማንኛውንም ካርድ ይጫኑ።'
+              : 'To give with complete trust, explore the detailed vision, financial allocation, and spiritual purpose behind each of our 4 dedicated donation categories. Click any card below to open its full explanation.'}
           </p>
         </div>
 
@@ -226,7 +276,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                 whileHover={{ y: -5 }}
                 onClick={() => setActiveCategoryModal(cat.id)}
                 className={`card card-hover overflow-hidden flex flex-col justify-between cursor-pointer group border-t-4 ${
-                  cat.color === 'pink' ? 'border-t-pink-500' : cat.color === 'indigo' ? 'border-t-indigo-600' : cat.color === 'amber' ? 'border-t-amber-500' : 'border-t-slate-700'
+                  cat.color === 'pink' ? 'border-t-pink-500' : cat.color === 'indigo' ? 'border-t-indigo-600' : cat.color === 'amber' ? 'border-t-amber-500' : cat.color === 'emerald' ? 'border-t-emerald-600' : 'border-t-slate-700'
                 }`}
               >
                 <div>
@@ -240,7 +290,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 via-slate-950/20 to-slate-950/10" aria-hidden="true" />
 
                     <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full text-sm font-bold text-slate-900 flex items-center gap-2 shadow-sm">
-                      <Icon className={`w-4 h-4 ${cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : 'text-slate-700'}`} aria-hidden="true" />
+                      <Icon className={`w-4 h-4 ${cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : cat.color === 'emerald' ? 'text-emerald-600' : 'text-slate-700'}`} aria-hidden="true" />
                       <span>{cat.number}</span>
                     </div>
                   </div>
@@ -253,7 +303,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
                     <div className="space-y-2.5">
                       <span className={`text-xs font-black uppercase tracking-wider block ${
-                        cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-700' : cat.color === 'amber' ? 'text-amber-700' : 'text-slate-600'
+                        cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-700' : cat.color === 'amber' ? 'text-amber-700' : cat.color === 'emerald' ? 'text-emerald-700' : 'text-slate-600'
                       }`}>
                         {language === 'am' ? 'ዋና ዓላማዎችና ቁልፍ ተፅዕኖዎች' : 'Core Objectives & Key Impact'}
                       </span>
@@ -261,7 +311,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                         {cat.highlights.map((h, idx) => (
                           <li key={idx} className="flex items-start gap-2.5">
                             <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${
-                              cat.color === 'pink' ? 'text-pink-500' : cat.color === 'indigo' ? 'text-indigo-500' : cat.color === 'amber' ? 'text-amber-500' : 'text-slate-500'
+                              cat.color === 'pink' ? 'text-pink-500' : cat.color === 'indigo' ? 'text-indigo-500' : cat.color === 'amber' ? 'text-amber-500' : cat.color === 'emerald' ? 'text-emerald-500' : 'text-slate-500'
                             }`} aria-hidden="true" />
                             <span>{h}</span>
                           </li>
@@ -273,7 +323,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
                 <div className="p-6 pt-0 border-t border-slate-100 flex items-center text-sm font-bold">
                   <span className={`group-hover:underline flex items-center gap-1.5 ${
-                    cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : 'text-slate-700'
+                    cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : cat.color === 'emerald' ? 'text-emerald-600' : 'text-slate-700'
                   }`}>
                     {language === 'am' ? 'ሙሉ ዝርዝሩን ለማንበብ ካርዱን ይጫኑ' : 'Click card to read full details'} <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </span>

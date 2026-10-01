@@ -95,15 +95,15 @@ export default function ContactPage() {
                 <div className="space-y-1.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-600">{t('contact.email_title')}</span>
                   <a
-                    href="mailto:sundayschool@meshualkia.church"
+                    href="mailto:mmwsundayschool@gmail.com"
                     className="text-base font-black text-slate-900 hover:text-amber-700 break-all transition-colors"
                   >
-                    sundayschool@meshualkia.church
+                    mmwsundayschool@gmail.com
                   </a>
                   <p className="text-sm text-slate-600 font-medium break-all">
                     {language === 'am' ? 'አስተዳዳሪ፡' : 'Admin:'}{' '}
-                    <a href="mailto:admin@meshualkia.church" className="underline decoration-slate-300 hover:decoration-amber-400 hover:text-amber-700 transition-colors">
-                      admin@meshualkia.church
+                    <a href="mailto:mmwsundayschool@gmail.com" className="underline decoration-slate-300 hover:decoration-amber-400 hover:text-amber-700 transition-colors">
+                      mmwsundayschool@gmail.com
                     </a>
                   </p>
                 </div>

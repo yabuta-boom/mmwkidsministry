@@ -1,6 +1,6 @@
 import { ClassGroupLabel } from './ageGroups';
 
-export type GoalType = 'children' | 'school_build' | 'classroom_renovation';
+export type GoalType = 'children' | 'school_build' | 'classroom_renovation' | 'sunday_school';
 
 export type MembershipPlanType = 'monthly_partner' | 'covenant_builder';
 
@@ -40,6 +40,7 @@ export interface PaymentProof {
   screenshot: string; // base64 data URL
   timestamp: string; // ISO string
   status: 'received' | 'verified';
+  currency?: string;
 }
 
 export interface MembershipRequest {
@@ -56,6 +57,16 @@ export interface MembershipRequest {
   screenshot?: string; // base64 data URL of the bank transfer proof
   timestamp: string; // ISO string
   status: 'new' | 'contacted';
+  // Recurring giving the member submitted from their dashboard, one entry per cycle.
+  givingLog?: {
+    cycleKey: string;
+    amount: number;
+    currency: 'ETB' | 'USD';
+    screenshot?: string;
+    timestamp: string;
+  }[];
+  // Amount the member set at registration; the dashboard offers it as the suggested gift.
+  monthlyPledge?: number;
 }
 
 export interface ChildProfile {

@@ -130,7 +130,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-wider">
               <Mail className="w-4 h-4" /> {language === 'am' ? 'ኦፊሴላዊ ኢሜይል' : 'Official Email'}
             </div>
-            <strong className="block text-base font-bold text-white break-all">sundayschool@meshualkiafullgospel.org</strong>
+            <strong className="block text-base font-bold text-white break-all">mmwsundayschool@gmail.com</strong>
           </div>
 
           <div className="space-y-1 border-t md:border-t-0 md:border-l border-slate-800 md:pl-6 pt-4 md:pt-0">

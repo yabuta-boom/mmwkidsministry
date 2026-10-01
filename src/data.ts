@@ -88,6 +88,21 @@ export const CAMPAIGN_GOALS: Record<GoalType, CampaignGoal> = {
       { item: 'Classroom Renovation & Wall/Roof Repairs (4 rooms)', cost: 7000, period: 'repair work' },
       { item: 'Bibles, Textbooks & Teacher Material Kits', cost: 3000, period: 'annual supply' }
     ]
+  },
+  sunday_school: {
+    id: 'sunday_school',
+    title: 'Category 4: Sunday School Ministry',
+    shortTitle: 'Sunday School',
+    subtitle: 'Supporting 100+ children in Addis Ababa with Christian education, school supplies and uniforms, and running a government-accredited academy.',
+    description: 'Every Sunday more than 100 children gather at Meshualkia for Christian education. We support them with school supplies and uniforms, and we run a government-accredited academy so their education is recognised by the state.',
+    targetAmount: 12000,
+    currentRaised: 5400,
+    keyNeeds: [
+      { item: 'Christian Education & Sunday School Materials', cost: 25, period: 'per child / month' },
+      { item: 'School Supplies & Workbooks', cost: 35, period: 'per child / term' },
+      { item: 'School Uniforms & Shoes', cost: 50, period: 'per child / year' },
+      { item: 'Academy Registration & Accreditation Fees', cost: 2000, period: 'per year' }
+    ]
   }
 };
 

@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType } from '../types';
+import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost } from '../types';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
 import { MemoryPhotoItem, getMemories, addMemory, removeMemory, subscribe, togglePin, toggleBillboard } from '../memoryStore';
 import {
   ShieldCheck, Settings, Users,
-  Trash2, Plus, Edit2, Lock, LogOut, Save,
+  Trash2, Plus, Edit2, LogOut, Save,
   Heart, School, Search, CheckCircle2, KeyRound,
   Camera, Globe, Home,
   Zap, Baby, ScrollText, PhoneCall, Music2, Armchair,
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
-  Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation
+  Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame
 } from 'lucide-react';
 import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, 
 christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
@@ -41,13 +41,14 @@ interface AdminDashboardProps {
   membershipRequests?: MembershipRequest[];
   onUpdateMembershipRequest?: (request: MembershipRequest) => void;
   onDeleteMembershipRequest?: (id: string) => void;
+  // Prayer Wall posts
+  prayers?: PrayerPost[];
+  onUpdatePrayer?: (prayer: PrayerPost) => void;
+  onDeletePrayer?: (id: string) => void;
   // Navigation callback
   onNavigateTab?: (tab: string) => void;
 }
 
-// Official church administrator credentials
-const ADMIN_EMAIL = 'yeabseramekbeb@gmail.com';
-const ADMIN_PASSWORD = '0907082821';
 
 /* ------------------------------------------------------------------ */
 /* Proof / screenshot row model shared by the merged Overview screenshots */
@@ -75,7 +76,13 @@ interface DetailViewerData {
 }
 
 function goalLabel(g: GoalType): string {
-  return g === 'children' ? 'Category 1 • Children Support' : g === 'school_build' ? 'Category 2 • School Build' : 'Category 3 • Classroom Renovation';
+  return g === 'children'
+    ? 'Category 1 • Children Support'
+    : g === 'school_build'
+      ? 'Category 2 • School Build'
+      : g === 'classroom_renovation'
+        ? 'Category 3 • Classroom Renovation'
+        : 'Category 4 • Sunday School';
 }
 
 /* One card for a screenshot row (used for donations, memberships and samples) */
@@ -232,16 +239,13 @@ export default function AdminDashboard({
   membershipRequests = [],
   onUpdateMembershipRequest,
   onDeleteMembershipRequest,
+  prayers = [],
+  onUpdatePrayer,
+  onDeletePrayer,
   onNavigateTab
 }: AdminDashboardProps) {
   const { language } = useLanguage();
   const am = language === 'am';
-
-  // Auth state
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
-  const [loginEmail, setLoginEmail] = useState(ADMIN_EMAIL);
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState(false);
 
   // Active Tab
   type TabType = 'overview' | 'donations' | 'children' | 'memories' | 'members' | 'settings';
@@ -270,6 +274,9 @@ export default function AdminDashboard({
 
   // Children Management Form State
   const [childSearch, setChildSearch] = useState('');
+  // Prayer Wall editing
+  const [editingPrayerId, setEditingPrayerId] = useState<string | null>(null);
+  const [prayerDraft, setPrayerDraft] = useState({ author: '', location: '', message: '' });
   const [isAddingChild, setIsAddingChild] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [newChildName, setNewChildName] = useState('');
@@ -324,16 +331,6 @@ export default function AdminDashboard({
 
   if (!isOpen) return null;
 
-  const handleCustomLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loginEmail.trim().toLowerCase() === ADMIN_EMAIL && loginPassword.trim() === ADMIN_PASSWORD) {
-      setIsAdminLoggedIn(true);
-      setLoginError(false);
-    } else {
-      setLoginError(true);
-    }
-  };
-
   const handleSaveTotals = (e: React.FormEvent) => {
     e.preventDefault();
     const parsedTotal = parseFloat(editTotalInput);
@@ -349,6 +346,27 @@ export default function AdminDashboard({
     setShowExactEditor(false);
     setSaveSuccessMsg('Exact home page totals saved — live on the site now!');
     setTimeout(() => setSaveSuccessMsg(''), 3500);
+  };
+
+  const startPrayerEdit = (prayer: PrayerPost) => {
+    setEditingPrayerId(prayer.id);
+    setPrayerDraft({ author: prayer.author, location: prayer.location, message: prayer.message });
+  };
+
+  const savePrayerEdit = (prayer: PrayerPost) => {
+    const message = prayerDraft.message.trim();
+    if (!message) {
+      showFeedback('The prayer message cannot be empty.');
+      return;
+    }
+    onUpdatePrayer?.({
+      ...prayer,
+      author: prayerDraft.author.trim() || prayer.author,
+      location: prayerDraft.location.trim() || prayer.location,
+      message,
+    });
+    setEditingPrayerId(null);
+    showFeedback('Prayer updated — it is live on the home page now.');
   };
 
   const openMemberDetail = (req: MembershipRequest) => {
@@ -825,67 +843,9 @@ export default function AdminDashboard({
             </div>
           )}
 
-          {!isAdminLoggedIn ? (
-            /* LOGIN SCREEN FOR ADMIN */
-            <div className="max-w-md mx-auto my-8 space-y-6 text-center">
-              <div className="w-16 h-16 bg-amber-100 text-amber-700 rounded-3xl mx-auto flex items-center justify-center shadow-inner">
-                <Lock className="w-8 h-8" aria-hidden="true" />
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-2xl font-black text-slate-900">{am ? 'የአስተዳዳሪ ዳሽቦርድ መግቢያ' : 'Admin Dashboard Login'}</h3>
-                <p className="text-sm text-slate-500 font-medium leading-relaxed">
-                  {am ? 'ጠቅላላ ገንዘቦችን ለመቆጣጠር፣ ህፃናትንና የአባልነት ጥያቄዎችን ለማስተዳደር፣ የልገሳ ማስረጃዎችን ለመመልከትና የባንክ መረጃዎችን ለማዘመን በኦፊሴላዊው የቤተክርስቲያን አስተዳዳሪ መለያ ይግቡ።' : 'Sign in with the official church administrator account to control total funds, manage children and membership requests, review donation proofs, and update banking channels.'}
-                </p>
-              </div>
-
-              {/* OFFICIAL ADMIN CREDENTIAL FORM */}
-              <form onSubmit={handleCustomLogin} className="space-y-3 pt-4 border-t border-slate-200 text-left">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block text-center">
-                  {am ? 'የቤተክርስቲያን አስተዳዳሪ መግቢያ' : 'Church Administrator Sign In'}
-                </span>
-
-                <div>
-                  <label htmlFor="admin-email" className="label">{am ? 'የአስተዳዳሪ ኢሜይል' : 'Admin Email'}</label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    value={loginEmail}
-                    onChange={(e) => { setLoginEmail(e.target.value); setLoginError(false); }}
-                    placeholder="yeabseramekbeb@gmail.com"
-                    className="input"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="admin-password" className="label">{am ? 'የይለፍ ቃል' : 'Password'}</label>
-                  <input
-                    id="admin-password"
-                    type="password"
-                    value={loginPassword}
-                    onChange={(e) => { setLoginPassword(e.target.value); setLoginError(false); }}
-                    placeholder={am ? 'የአስተዳዳሪ የይለፍ ቃል ያስገቡ' : 'Enter admin password'}
-                    className="input"
-                  />
-                </div>
-
-                {loginError && (
-                  <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700 text-center">
-                    {am ? 'የተሳሳተ ኢሜይል ወይም የይለፍ ቃል። እባክዎ ኦፊሴላዊውን የአስተዳዳሪ መረጃ ይጠቀሙ።' : 'Incorrect email or password. Please use the official admin credentials.'}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="btn btn-primary w-full"
-                >
-                  {am ? 'ወደ አስተዳዳሪ ዳሽቦርድ ይግቡ' : 'Login to Admin Dashboard'}
-                </button>
-              </form>
-
-            </div>
-          ) : (
-            /* ADMIN LOGGED IN DASHBOARD VIEW */
-            <div className="space-y-6">
+          {/* DASHBOARD VIEW — access is granted by the admin credentials entered
+              on the portal sign-in, so no second login screen here. */}
+          <div className="space-y-6">
 
               {/* Admin Management Navigation Tabs */}
               <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
@@ -995,6 +955,113 @@ export default function AdminDashboard({
                       <p className="text-xs font-bold text-emerald-600 mt-2 flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> {saveSuccessMsg}
                       </p>
+                    )}
+                  </div>
+
+                  {/* Prayer Wall posts — the same list shown on the home page */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                          <Flame className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-black text-slate-900">{am ? 'የጸሎት ቅንጥራ ገጽ' : 'Prayer Wall — Home Page'}</p>
+                          <p className="text-xs text-slate-500 font-medium">
+                            {am ? 'በመነሻ ገጹ ላይ የሚታዩትን ጸሎቶች ያስተካክሉ፣ ያስተካክሉ ወይም ይሰርዙ።' : 'Edit, feature or remove the prayer posts visitors see on the home page.'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[11px] font-black text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 tabular-nums">
+                        {prayers.length}
+                      </span>
+                    </div>
+
+                    {prayers.length === 0 ? (
+                      <p className="text-sm text-slate-500 font-medium py-4 text-center">
+                        {am ? 'በመነሻ ገጹ ላይ ገና አስተልጥጥ ጸሎት የለም።' : 'No prayer posts on the home page yet.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                        {prayers.map((p) => (
+                          <div key={p.id} className="rounded-xl border border-slate-200 p-3 flex items-start gap-3">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              {editingPrayerId === p.id ? (
+                                <div className="space-y-2">
+                                  <input
+                                    type="text"
+                                    value={prayerDraft.author}
+                                    onChange={(e) => setPrayerDraft((d) => ({ ...d, author: e.target.value }))}
+                                    placeholder="Author"
+                                    className="input"
+                                    aria-label="Prayer author"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={prayerDraft.location}
+                                    onChange={(e) => setPrayerDraft((d) => ({ ...d, location: e.target.value }))}
+                                    placeholder="Location"
+                                    className="input"
+                                    aria-label="Prayer location"
+                                  />
+                                  <textarea
+                                    rows={2}
+                                    value={prayerDraft.message}
+                                    onChange={(e) => setPrayerDraft((d) => ({ ...d, message: e.target.value }))}
+                                    placeholder="Prayer message"
+                                    className="textarea"
+                                    aria-label="Prayer message"
+                                  />
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => savePrayerEdit(p)}
+                                      className="btn btn-sm btn-primary rounded-lg"
+                                    >
+                                      <Save className="w-3.5 h-3.5" aria-hidden="true" /> Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingPrayerId(null)}
+                                      className="btn btn-sm min-h-11 bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className="text-sm font-bold text-slate-900 truncate">{p.author}</p>
+                                  <p className="text-xs text-slate-500 font-medium">
+                                    {p.location} · {new Date(p.timestamp).toLocaleDateString()} · {p.likes} {am ? 'እይታ' : 'likes'}
+                                  </p>
+                                  <p className="text-sm text-slate-700 font-normal line-clamp-2">{p.message}</p>
+                                </>
+                              )}
+                            </div>
+                            {editingPrayerId !== p.id && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => startPrayerEdit(p)}
+                                  className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"
+                                  aria-label={`Edit prayer by ${p.author}`}
+                                >
+                                  <Edit2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeletePrayer?.(p.id)}
+                                  className="w-9 h-9 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center"
+                                  aria-label={`Delete prayer by ${p.author}`}
+                                >
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
 
@@ -1241,13 +1308,13 @@ export default function AdminDashboard({
                       </div>
 
                       <div>
-                        <label htmlFor="child-story" className="label">Child Background Story</label>
+                        <label htmlFor="child-hobby" className="label">Favorite Hobby &amp; Activities</label>
                         <textarea
-                          id="child-story"
+                          id="child-hobby"
                           rows={2}
-                          value={newChildStory}
-                          onChange={(e) => setNewChildStory(e.target.value)}
-                          placeholder="Brief background about family situation and Sunday school participation..."
+                          value={newChildHobby}
+                          onChange={(e) => setNewChildHobby(e.target.value)}
+                          placeholder="e.g. Singing in the choir, reading storybooks, playing football..."
                           className="textarea"
                         />
                       </div>
@@ -1312,13 +1379,9 @@ export default function AdminDashboard({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap gap-1 pt-1">
-                              {c.needs?.map((nd, idx) => (
-                                <span key={idx} className="badge-pink !px-2 !py-0.5 text-[11px]">
-                                  {nd}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="text-[12px] text-slate-500 font-medium line-clamp-2">
+                              {c.hobby?.trim()}
+                            </p>
                           </div>
 
                           <div className="pt-3 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2">
@@ -1764,7 +1827,7 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
                       </div>
                       <div className="rounded-2xl border border-slate-200 p-4 space-y-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Official Email</p>
-                        <p className="font-black text-slate-900 text-base break-all">sundayschool@meshualkia.church</p>
+                        <p className="font-black text-slate-900 text-base break-all">mmwsundayschool@gmail.com</p>
                         <p className="text-xs text-slate-500">Used on the Contact Us page and website footer.</p>
                       </div>
                       <div className="rounded-2xl border border-slate-200 p-4 space-y-1 sm:col-span-2">
@@ -1786,24 +1849,19 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
                     </div>
                   </div>
 
-                  {/* Logout at the bottom */}
+                  {/* Close panel */}
                   <div className="flex justify-end pt-1">
                     <button
-                      onClick={() => {
-                        setIsAdminLoggedIn(false);
-                        setSaveSuccessMsg('');
-                        setShowExactEditor(false);
-                      }}
+                      onClick={onClose}
                       className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
                     >
-                      <LogOut className="w-4 h-4" aria-hidden="true" /> Logout Admin
+                      <LogOut className="w-4 h-4" aria-hidden="true" /> Close Panel
                     </button>
                   </div>
                 </div>
               )}
 
             </div>
-          )}
 
         </div>
 

@@ -33,11 +33,14 @@ interface GalleryPhoto {
 interface MemorySectionProps {
 }
 
+type MediaFilter = 'photos' | 'videos';
+
 export default function MemorySection() {
   const { t, language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [zoomPhoto, setZoomPhoto] = useState<GalleryPhoto | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('photos');
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [visibleCount, setVisibleCount] = useState<Record<string, number>>({
     'Class Learning': 6,
@@ -467,13 +470,27 @@ export default function MemorySection() {
     }
   };
 
-  // Filter photos by selected category and search query
+  // Every item in the open category, before the media-type or search filters.
+  const categoryPhotos = useMemo(() => {
+    if (!selectedCategory) return [];
+    return [...adminPhotos, ...photosDatabase].filter((photo) => photo.category === selectedCategory);
+  }, [adminPhotos, photosDatabase, selectedCategory]);
+
+  // Counts for the Photos / Videos filter tabs.
+  const mediaCounts = useMemo(() => {
+    const videos = categoryPhotos.filter((photo) => !!photo.video).length;
+    return {
+      photos: categoryPhotos.length - videos,
+      videos
+    };
+  }, [categoryPhotos]);
+
+  // Filter by media type and search query
   const filteredPhotos = useMemo(() => {
     if (!selectedCategory) return [];
-    const allPhotos = [...adminPhotos, ...photosDatabase];
-    const p = allPhotos.filter(photo => {
-      if (photo.category !== selectedCategory) return false;
-      if (searchQuery.trim() === '') return true;
+    let p = categoryPhotos.filter((photo) => {
+      if (mediaFilter === 'videos' && !photo.video) return false;
+      if (mediaFilter === 'photos' && photo.video) return false;      if (searchQuery.trim() === '') return true;
       const searchLower = (searchQuery || '').toLowerCase();
       return (
         (photo.title || '').toLowerCase().includes(searchLower) ||
@@ -484,7 +501,7 @@ export default function MemorySection() {
     const pinned = p.filter(photo => photo.pinned);
     const nonPinned = p.filter(photo => !photo.pinned);
     return [...pinned, ...rotateByDay(nonPinned)];
-  }, [adminPhotos, photosDatabase, selectedCategory, searchQuery]);
+  }, [categoryPhotos, mediaFilter, selectedCategory, searchQuery]);
 
   // Simulate loading older historical photographs from the server archives
   const handleLoadMore = () => {
@@ -533,6 +550,10 @@ export default function MemorySection() {
               onClick={() => {
                 setSelectedCategory(cat.key);
                 setSearchQuery('');
+                const hasPhotos = [...adminPhotos, ...photosDatabase].some(
+                  (p) => p.category === cat.key && !p.video
+                );
+                setMediaFilter(hasPhotos ? 'photos' : 'videos');
               }}
               className="group cursor-pointer bg-white rounded-[32px] border border-slate-100 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
               id={`cat-card-${cat.key}`}
@@ -612,7 +633,7 @@ export default function MemorySection() {
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-md flex flex-col z-45"
           >
             {/* Gallery Navbar Header */}
-            <div className="border-b border-slate-200 bg-white shadow-sm py-4 px-6 sm:px-10 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="border-b border-slate-200 bg-white shadow-sm py-4 px-6 sm:px-10 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3 self-start sm:self-center">
                 <button
                   onClick={() => setSelectedCategory(null)}
@@ -626,6 +647,38 @@ export default function MemorySection() {
                     {catLabel(selectedCategory)} {language === 'am' ? 'የፎቶ አልበም' : 'Photo Album'}
                   </h3>
                 </div>
+              </div>
+
+              {/* Media Type Filter — separates videos from photos */}
+              <div
+                className="order-3 sm:order-none w-full sm:w-auto flex items-center gap-1 p-1 rounded-full bg-slate-100 border border-slate-200"
+                role="group"
+                aria-label={language === 'am' ? 'በሚዲያ አይነት አጣራ' : 'Filter by media type'}
+              >
+                {([
+                  { key: 'photos' as MediaFilter, label: language === 'am' ? 'ፎቶዎች' : 'Photos' },
+                  { key: 'videos' as MediaFilter, label: language === 'am' ? 'ቪዲዮዎች' : 'Videos' }
+                ]).map((tab) => {
+                  const active = mediaFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setMediaFilter(tab.key)}
+                      aria-pressed={active}
+                      className={`flex-1 sm:flex-none min-h-11 px-3.5 sm:px-4 rounded-full text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {tab.label}
+                      <span className={`ml-1.5 tabular-nums ${active ? 'text-indigo-400' : 'text-slate-400'}`}>
+                        {mediaCounts[tab.key]}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Live Album Search Box */}
@@ -660,9 +713,17 @@ export default function MemorySection() {
                       <Search className="w-7 h-7 text-slate-500" aria-hidden="true" />
                     </div>
                     <div className="space-y-1.5">
-                      <p className="text-base font-bold text-slate-900">{language === 'am' ? 'ከፍለጋዎ ጋር የሚዛመድ ውጤት የለም' : 'No results matching your query'}</p>
+                      <p className="text-base font-bold text-slate-900">
+                        {searchQuery
+                          ? (language === 'am' ? 'ከፍለጋዎ ጋር የሚዛመድ ውጤት የለም' : 'No results matching your query')
+                          : mediaFilter === 'videos'
+                            ? (language === 'am' ? 'በዚህ ምድብ ውስጥ ቪዲዮ የለም' : 'No videos in this category yet')
+                            : (language === 'am' ? 'በዚህ ምድብ ውስጥ ፎቶ የለም' : 'No photos in this category yet')}
+                      </p>
                       <p className="text-sm text-slate-500 max-w-xs mx-auto">
-                        {language === 'am' ? 'እንደ "ምግብ"፣ "መጀመሪያ ክፍል"፣ "ዩኒፎርም" ወይም "ከበሮ" ባሉ አጠቃላይ ቃላት ይሞክሩ ወይም ፍለጋውን ያጽዱ።' : 'Try looking for general tags like "stew", "first grade", "uniform", "drums", or clear the query.'}
+                        {searchQuery
+                          ? (language === 'am' ? 'እንደ "ምግብ"፣ "መጀመሪያ ክፍል"፣ "ዩኒፎርም" ወይም "ከበሮ" ባሉ አጠቃላይ ቃላት ይሞክሩ ወይም ፍለጋውን ያጽዱ።' : 'Try looking for general tags like "stew", "first grade", "uniform", "drums", or clear the query.')
+                          : (language === 'am' ? 'ሌላ ምድብ ይሞክሩ ወይም በላይኛው ካርድ ወደ ሌላው ይለወጡ።' : 'Browse another category or switch to the other tab above.')}
                       </p>
                     </div>
                   </div>
@@ -836,7 +897,6 @@ export default function MemorySection() {
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-sm text-slate-600">
                     <div className="font-bold text-slate-900">{language === 'am' ? 'ዝርዝሮች' : 'Details'}</div>
-                    <div><span className="font-semibold text-slate-700">{language === 'am' ? 'ፎቶግራፍ አንሳሪ:' : 'Photographer:'}</span> {zoomPhoto.photographer}</div>
                     <div><span className="font-semibold text-slate-700">{language === 'am' ? 'ቀን:' : 'Date:'}</span> {zoomPhoto.date}</div>
                     <div><span className="font-semibold text-slate-700">{language === 'am' ? 'ቦታ:' : 'Location:'}</span> {language === 'am' ? 'የአዲስ አበባ ሰንበት ትምህርት ቤት፣ ኢትዮጵያ' : 'Addis Ababa Sunday School, Ethiopia'}</div>
                   </div>

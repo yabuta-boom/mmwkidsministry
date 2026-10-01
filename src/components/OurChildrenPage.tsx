@@ -329,11 +329,6 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
                   </div>
 
                   <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                    <span className="font-bold text-slate-900 block mb-1.5">{language === 'am' ? 'የሕይወት ታሪክና ሁኔታ:' : 'Life Story & Family Situation:'}</span>
-                    <p>{language === 'am' && selectedChild.storyAm ? selectedChild.storyAm : selectedChild.story}</p>
-                  </div>
-
-                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                     <span className="font-bold text-slate-900 block mb-1.5">{language === 'am' ? 'ትርፍ ጊዜና ፍላጎቶች:' : 'Favorite Hobby & Activities:'}</span>
                     <p>{language === 'am' && selectedChild.hobbyAm ? selectedChild.hobbyAm : selectedChild.hobby}</p>
                   </div>

@@ -17,6 +17,16 @@ interface DonationCenterProps {
   onClearPreFill?: () => void;
 }
 
+const CURRENCIES = ['ETB', 'USD', 'EUR', 'CAD'] as const;
+type Currency = (typeof CURRENCIES)[number];
+
+const CURRENCY_PLACEHOLDER: Record<Currency, string> = {
+  ETB: 'e.g. 2000',
+  USD: 'e.g. 100',
+  EUR: 'e.g. 90',
+  CAD: 'e.g. 140',
+};
+
 const MINISTRY_ACCOUNTS = [
   {
     id: 'awash',
@@ -48,6 +58,7 @@ export default function DonationCenter({
   const { language } = useLanguage();
   const [selectedGoal, setSelectedGoal] = useState<GoalType>('children');
   const [customAmount, setCustomAmount] = useState<string>('');
+  const [currency, setCurrency] = useState<Currency>('ETB');
   const [donorName, setDonorName] = useState('');
   const [donorMessage, setDonorMessage] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -110,6 +121,7 @@ export default function DonationCenter({
       goal: selectedGoal,
       message: donorMessage.trim() || undefined,
       channel: activeAccount.label,
+      currency,
       screenshot,
       timestamp: new Date().toISOString(),
       status: 'received',
@@ -128,27 +140,24 @@ export default function DonationCenter({
     setShowSuccess(true);
   };
 
-  const goals: { id: GoalType; icon: typeof Heart; activeClass: string; label: string; sub: string }[] = [
+  const goals: { id: GoalType; icon: typeof Heart; activeClass: string; label: string }[] = [
     {
       id: 'children',
       icon: Heart,
       activeClass: 'border-pink-500 bg-pink-50 text-pink-900',
       label: language === 'am' ? 'የህፃናት እና ቤተሰብ ድጋፍ' : 'Children & Family',
-      sub: language === 'am' ? 'ምግብ፣ ክፍያ፣ አልባሳት' : 'Meals, Fees, Clothes',
     },
     {
       id: 'school_build',
       icon: School,
       activeClass: 'border-indigo-500 bg-indigo-50 text-indigo-900',
       label: language === 'am' ? 'የመንግሥት ትምህርት ቤት እና ካምፕ' : 'Kingdom Academy & Camp',
-      sub: language === 'am' ? 'ቦታና ካምፕ' : 'Land & Camp',
     },
     {
       id: 'classroom_renovation',
       icon: Coins,
       activeClass: 'border-amber-500 bg-amber-50 text-amber-900',
       label: language === 'am' ? 'የክፍል እና መሳሪያዎች' : 'Classroom & Materials',
-      sub: language === 'am' ? 'ወንበር፣ ጠረጴዛ፣ ኮምፒዩተር' : 'Chairs, Tables, PCs',
     },
   ];
 
@@ -196,10 +205,10 @@ export default function DonationCenter({
               },
               {
                 n: '4',
-                en: 'Upload Screenshot',
-                am: 'ስክሪንሾት ይስቀሉ',
-                dEn: 'Upload proof so finance can verify.',
-                dAm: 'ፋይናንስ እንዲያረጋግጥ ማስረጃ ይስቀሉ።',
+                en: 'Upload Screenshot (Required)',
+                am: 'ስክሪንሾት ይስቀሉ (አስናገር)',
+                dEn: 'Required. The screenshot is the only way finance can verify your transfer and release your money.',
+                dAm: 'አስናገር ነው። ፋይናንስ ቢሮው የገንዘብዎን ውጤት ለማረጋገጥ እና ክፍያ ለመስጠት የሚችል ብቻ ስክሪንሾቱ ነው።',
                 color: 'text-amber-600 bg-amber-50 border-amber-200',
               },
             ].map((s) => (
@@ -221,22 +230,21 @@ export default function DonationCenter({
             <div className="space-y-4">
               <span className={stepLabel}>1. {language === 'am' ? 'የስጦታ ዓላማ ይምረጡ' : 'Choose which category to support'}</span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {goals.map(({ id, icon: Icon, activeClass, label, sub }) => (
+                {goals.map(({ id, icon: Icon, activeClass, label }) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setSelectedGoal(id)}
                     aria-pressed={selectedGoal === id}
-                    className={`p-4 rounded-xl border font-semibold flex flex-col items-center gap-2 transition-all min-h-[96px] ${
+                    className={`p-5 rounded-xl border font-semibold flex flex-col items-center justify-center gap-2.5 transition-all min-h-[88px] ${
                       selectedGoal === id ? activeClass + ' shadow-sm' : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <Icon
-                      className={`w-5 h-5 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
+                      className={`w-6 h-6 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-bold text-slate-900">{label}</span>
-                    <span className="text-xs text-slate-500">{sub}</span>
+                    <span className="text-sm font-bold text-slate-900 text-center leading-snug">{label}</span>
                   </button>
                 ))}
               </div>
@@ -247,12 +255,33 @@ export default function DonationCenter({
               <span className={stepLabel}>2. {language === 'am' ? 'መጠን እና ስምዎ' : 'Amount and your details'}</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
-                  <label htmlFor="give-amount" className="label">{language === 'am' ? 'መጠን (ETB)' : 'Amount (ETB)'}</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="give-amount" className="label">{language === 'am' ? 'መጠን' : 'Amount'}</label>
+                    <div
+                      className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-slate-100 border border-slate-200"
+                      role="group"
+                      aria-label={language === 'am' ? 'ምንዛሬ' : 'Currency'}
+                    >
+                      {CURRENCIES.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setCurrency(c)}
+                          aria-pressed={currency === c}
+                          className={`h-7 px-2.5 rounded-full text-[11px] font-black transition-colors ${
+                            currency === c ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <input
                     id="give-amount"
                     type="number"
                     min="1"
-                    placeholder="e.g. 2000"
+                    placeholder={CURRENCY_PLACEHOLDER[currency]}
                     value={customAmount}
                     onChange={(e) => {
                       setCustomAmount(e.target.value);
@@ -394,7 +423,12 @@ export default function DonationCenter({
 
             {/* Step 4: Upload proof */}
             <div className="space-y-4">
-              <span className={stepLabel}>4. {language === 'am' ? 'የልገሳ ማስረጃ ስክሪንሾት ይስቀሉ' : 'Upload your donation proof screenshot'}</span>
+              <span className={stepLabel}>4. {language === 'am' ? 'የልገሳ ማስረጃ ስክሪንሾት ይስቀሉ — ያስናገር' : 'Upload your donation proof screenshot — required'}</span>
+              <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                {language === 'am'
+                  ? 'ይህ ስክሪንሾት አስናገር ነው — ያለህም አይችልም። ስክሪንሾት ካልሰገቡ ፋይናንስ ቢሮው የገንዘብዎን ውጤት ማረጋገጥ አይችልም።'
+                  : 'This screenshot is mandatory. Without it our finance office cannot confirm your transfer or release your money — no screenshot means no verification, so please upload it before submitting.'}
+              </p>
 
               <button
                 type="button"
@@ -465,8 +499,8 @@ export default function DonationCenter({
             <p className="text-xs text-slate-400 flex items-center justify-center gap-1.5 text-center">
               <ShieldCheck className="w-3.5 h-3.5" />
               {language === 'am'
-                ? 'ገንዘብ ከደረሰ በኋላ የፋይናንስ ቢሮ ማስረጃውን አጣርቶ ያረጋግጣል።'
-                : 'Your proof goes to our finance office, who verifies it after the money arrives.'}
+                ? 'የልገሳ ስክሪንሾቱ ለፋይናንስ ቢሮው ይላካል — ያለ ስክሪንሾት ገንዘብዎ አይረጋገጥም።'
+                : 'Your screenshot is the only proof of your transfer — please upload it, or we cannot confirm or process the money.'}
             </p>
           </form>
         </div>
@@ -493,7 +527,7 @@ export default function DonationCenter({
               <p className="text-sm text-slate-500 font-semibold mt-2">
                 {language === 'am'
                   ? 'የፋይናንስ ቢሮው የልገሳ ማስረጃዎን አጣርቶ በቅርቡ ያረጋግጥልዎታል።'
-                  : 'Our finance office will review your donation screenshot and confirm your gift shortly.'}
+                  : 'Our finance office will verify your screenshot. It is the only proof we have, so your money cannot be confirmed without it.'}
               </p>
               <button
                 onClick={() => setShowSuccess(false)}
