@@ -17,8 +17,10 @@ const MoreDetailsPage = lazy(() => import('./components/MoreDetailsPage'));
 const ContactPage = lazy(() => import('./components/ContactPage'));
 
 import { INITIAL_CHILDREN, INITIAL_PRAYERS, INITIAL_DONATIONS, INITIAL_MEMBERSHIP_REQUESTS } from './data';
-import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest } from './types';
+import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
+import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense } from './types';
 import { useLanguage } from './LanguageContext';
+import { useIsDesktop } from './hooks/useIsDesktop';
 
 function SuspenseLoader({ modal = false }: { modal?: boolean }) {
   return (
@@ -26,7 +28,7 @@ function SuspenseLoader({ modal = false }: { modal?: boolean }) {
       className={
         modal
           ? 'fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-md flex items-center justify-center'
-          : 'flex items-center justify-center py-24'
+          : 'flex items-center justify-center py-12 sm:py-24'
       }
     >
       <Loader2 className={modal ? 'w-8 h-8 animate-spin text-white' : 'w-6 h-6 animate-spin text-indigo-600'} aria-hidden="true" />
@@ -37,14 +39,18 @@ function SuspenseLoader({ modal = false }: { modal?: boolean }) {
 export default function App() {
   // --- STATE ---
   const { language } = useLanguage();
+  const isDesktop = useIsDesktop();
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
-  const [totalRaised, setTotalRaised] = useState<number>(43250);
+  const [totalRaised, setTotalRaised] = useState<number>(
+    43250 - INITIAL_EXPENSES.reduce((sum, exp) => sum + exp.amount, 0)
+  );
   const [donorCount, setDonorCount] = useState<number>(142);
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(INITIAL_CHILDREN);
   const [prayers, setPrayers] = useState<PrayerPost[]>(INITIAL_PRAYERS);
   const [donations, setDonations] = useState<Donation[]>(INITIAL_DONATIONS);
-  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([]);
+  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>(INITIAL_PAYMENT_PROOFS);
   const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>(INITIAL_MEMBERSHIP_REQUESTS);
+  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
 
   // Membership & Admin state
   const [isMembershipOpen, setIsMembershipOpen] = useState<boolean>(false);
@@ -67,14 +73,28 @@ export default function App() {
     const savedDonations = localStorage.getItem('ethiopia_sunday_donations');
     const savedPaymentProofs = localStorage.getItem('ethiopia_sunday_payment_proofs');
     const savedMembershipRequests = localStorage.getItem('ethiopia_sunday_membership_requests');
+    const savedExpenses = localStorage.getItem('ethiopia_sunday_expenses');
 
     if (savedTotal) setTotalRaised(parseFloat(savedTotal));
     if (savedDonors) setDonorCount(parseInt(savedDonors, 10));
     if (savedChildren) setChildrenList(JSON.parse(savedChildren));
     if (savedPrayers) setPrayers(JSON.parse(savedPrayers));
     if (savedDonations) setDonations(JSON.parse(savedDonations));
-    if (savedPaymentProofs) setPaymentProofs(JSON.parse(savedPaymentProofs));
+    if (savedPaymentProofs) {
+      const parsed = JSON.parse(savedPaymentProofs);
+      if (Array.isArray(parsed)) {
+        const ids = new Set(parsed.map((p: PaymentProof) => p.id));
+        setPaymentProofs([...parsed, ...INITIAL_PAYMENT_PROOFS.filter((p) => !ids.has(p.id))]);
+      }
+    }
     if (savedMembershipRequests) setMembershipRequests(JSON.parse(savedMembershipRequests));
+    if (savedExpenses) {
+      const parsed = JSON.parse(savedExpenses);
+      if (Array.isArray(parsed)) {
+        const ids = new Set(parsed.map((e: Expense) => e.id));
+        setExpenses([...parsed, ...INITIAL_EXPENSES.filter((e) => !ids.has(e.id))]);
+      }
+    }
   }, []);
 
   const saveToStorage = (
@@ -126,6 +146,37 @@ export default function App() {
     const updated = paymentProofs.filter((p) => p.id !== id);
     setPaymentProofs(updated);
     localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+  };
+
+  // Marks verified screenshots as already credited to Total Raised so the
+  // admin's "+" can never add the same screenshot twice.
+  const handleMarkProofsCounted = (ids: string[]) => {
+    const idSet = new Set(ids);
+    const updated = paymentProofs.map((p) => (idSet.has(p.id) ? { ...p, countedInTotal: true } : p));
+    setPaymentProofs(updated);
+    localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+  };
+
+  // --- EXPENSE HANDLERS ---
+  const saveExpenses = (updated: Expense[]) => {
+    setExpenses(updated);
+    localStorage.setItem('ethiopia_sunday_expenses', JSON.stringify(updated));
+  };
+
+  const handleAddExpense = (expense: Expense) => {
+    saveExpenses([expense, ...expenses]);
+    const newTotal = totalRaised - expense.amount;
+    setTotalRaised(newTotal);
+    saveToStorage(newTotal, donorCount, childrenList, prayers, donations);
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    const expense = expenses.find((e) => e.id === id);
+    if (!expense) return;
+    saveExpenses(expenses.filter((e) => e.id !== id));
+    const newTotal = totalRaised + expense.amount;
+    setTotalRaised(newTotal);
+    saveToStorage(newTotal, donorCount, childrenList, prayers, donations);
   };
 
   // --- MEMBERSHIP REQUEST HANDLERS ---
@@ -323,34 +374,38 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* Donation Center (ALWAYS ACCESSIBLE) */}
-        <div className="bg-slate-100/50 border-t border-slate-200/60" id="donate">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <Suspense fallback={<SuspenseLoader />}>
-              <div className="bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm">
-                <DonationCenter
-                  onAddDonation={handleAddDonation}
-                  onSubmitProof={handleAddPaymentProof}
-                  preFilledAmount={preFilledDonation?.amount}
-                  preFilledGoal={preFilledDonation?.goal}
-                  preFilledReason={preFilledDonation?.reason}
-                  onClearPreFill={() => setPreFilledDonation(null)}
+        {/* Donation Center — always on desktop; on phones only on Home to keep other pages short */}
+        {(isDesktop || activeTab === 'home') && (
+          <>
+            <div className="bg-slate-100/50 border-t border-slate-200/60" id="donate">
+              <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-16">
+                <Suspense fallback={<SuspenseLoader />}>
+                  <div className="bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm">
+                    <DonationCenter
+                      onAddDonation={handleAddDonation}
+                      onSubmitProof={handleAddPaymentProof}
+                      preFilledAmount={preFilledDonation?.amount}
+                      preFilledGoal={preFilledDonation?.goal}
+                      preFilledReason={preFilledDonation?.reason}
+                      onClearPreFill={() => setPreFilledDonation(null)}
+                    />
+                  </div>
+                </Suspense>
+              </div>
+            </div>
+
+            {/* Prayer & Encouragement Wall */}
+            <Suspense fallback={null}>
+              <div className="block">
+                <PrayerWall
+                  prayers={prayers}
+                  onAddPrayer={handleAddPrayer}
+                  onLikePrayer={handleLikePrayer}
                 />
               </div>
             </Suspense>
-          </div>
-        </div>
-
-        {/* Prayer & Encouragement Wall */}
-        <Suspense fallback={null}>
-          <div className="block">
-            <PrayerWall
-              prayers={prayers}
-              onAddPrayer={handleAddPrayer}
-              onLikePrayer={handleLikePrayer}
-            />
-          </div>
-        </Suspense>
+          </>
+        )}
 
       </main>
 
@@ -400,6 +455,10 @@ export default function App() {
           paymentProofs={paymentProofs}
           onUpdatePaymentProof={handleUpdatePaymentProof}
           onDeletePaymentProof={handleDeletePaymentProof}
+          onMarkProofsCounted={handleMarkProofsCounted}
+          expenses={expenses}
+          onAddExpense={handleAddExpense}
+          onDeleteExpense={handleDeleteExpense}
           membershipRequests={membershipRequests}
           onUpdateMembershipRequest={handleUpdateMembershipRequest}
           onDeleteMembershipRequest={handleDeleteMembershipRequest}

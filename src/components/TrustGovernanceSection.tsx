@@ -10,12 +10,12 @@ interface TrustGovernanceSectionProps {
 export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernanceSectionProps) {
   const { language } = useLanguage();
   return (
-    <section className="py-20 bg-white border-b border-slate-100" id="trust-governance">
+    <section className="py-10 sm:py-20 bg-white border-b border-slate-100" id="trust-governance">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
 
         <button
           onClick={onNavigateHome}
-          className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-indigo-600 transition-colors cursor-pointer mb-8"
+          className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-indigo-600 transition-colors cursor-pointer mb-6 sm:mb-8 min-h-11"
           aria-label={language === 'am' ? 'ወደ መነሻ ገጽ ይመለሱ' : 'Back to home'}
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -32,9 +32,9 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
           </p>
         </div>
 
-        <div className="mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-left">
+        <div className="mt-8 sm:mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 text-left">
 
-          <div className="bg-[#FAF8F5] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#FAF8F5] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-lg">100%</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? '100% ቀጥተኛ የገንዘብ ክፍፍል መመርያ' : '100% Direct Allocation Policy'}
@@ -46,7 +46,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             </p>
           </div>
 
-          <div className="bg-[#F5F8FF] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#F5F8FF] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-lg">CH</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? 'የቤተክርስቲያን ቦርድና የበላይ ቁጥጥር' : 'Church Board & Oversight'}
@@ -58,7 +58,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             </p>
           </div>
 
-          <div className="bg-[#FFF5F8] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#FFF5F8] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-pink-500 text-white flex items-center justify-center font-black text-lg">EQ</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? 'የእኩል ልጅ እንክብካቤ ዋስትና' : 'Equal Child Care Guarantee'}
@@ -70,7 +70,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             </p>
           </div>
 
-          <div className="bg-[#F6FFF8] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#F6FFF8] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-lg">LD</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? 'በቤተክርስቲያን እምነት የተያዘ ሕጋዊ የመሬት ባለቤትነት' : 'Legal Title in Church Trust'}
@@ -82,7 +82,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             </p>
           </div>
 
-          <div className="bg-[#F8F5FF] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#F8F5FF] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-black text-lg">LB</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? 'ግልጽ ይፋዊ ሂሳብ መዝገብ' : 'Transparent Public Ledger'}
@@ -94,7 +94,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             </p>
           </div>
 
-          <div className="bg-[#FAF9F5] p-6 rounded-3xl border border-slate-200/80 space-y-3">
+          <div className="bg-[#FAF9F5] p-4 sm:p-6 rounded-3xl border border-slate-200/80 space-y-3">
             <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-lg">CT</div>
             <h3 className="text-base font-black text-slate-900">
               {language === 'am' ? 'ቀጥተኛ ማረጋገጫና ግንኙነት' : 'Direct Verification & Contact'}
@@ -108,7 +108,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
 
         </div>
 
-        <div className="mt-12 bg-slate-900 text-white rounded-[32px] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-left items-center">
+        <div className="mt-8 sm:mt-12 bg-slate-900 text-white rounded-[32px] p-5 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-left items-center">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-wider">
               <MapPin className="w-4 h-4" /> {language === 'am' ? 'አካላዊ አድራሻ' : 'Physical Address'}

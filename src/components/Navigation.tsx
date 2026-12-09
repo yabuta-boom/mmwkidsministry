@@ -49,7 +49,7 @@ export default function Navigation({
   return (
     <nav className="sticky top-0 bg-white/95 backdrop-blur-md border-b border-slate-200/70 z-40 transition-all" aria-label="Main navigation">
       <div className="container-app">
-        <div className="flex justify-between items-center h-20">
+        <div className="flex justify-between items-center h-16 sm:h-20">
 
           {/* Logo Brand */}
           <button
@@ -60,7 +60,7 @@ export default function Navigation({
             <div className="w-11 h-11 rounded-xl overflow-hidden ring-1 ring-slate-200 shadow-lg shadow-slate-900/10 bg-white transition-transform group-hover:scale-105 shrink-0">
               <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
-            <div className="text-left min-w-0 max-w-[110px] sm:max-w-[260px] lg:max-w-[320px]">
+            <div className="text-left min-w-0 max-w-[140px] sm:max-w-[260px] lg:max-w-[320px]">
               <span className="block text-[15px] font-extrabold text-slate-900 tracking-tight uppercase leading-none truncate">{t('nav.church_name')}</span>
               <span className="hidden sm:block text-[10px] text-slate-500 font-bold tracking-widest uppercase mt-1 leading-tight">{t('nav.church_sub')}</span>
             </div>
@@ -87,7 +87,7 @@ export default function Navigation({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
 
             {/* Membership Button */}
             <button
@@ -115,7 +115,7 @@ export default function Navigation({
             {/* Donate CTA */}
             <button
               onClick={onNavigateToDonate}
-              className="btn btn-primary rounded-full px-4 sm:px-5"
+              className="btn btn-primary rounded-full px-3 sm:px-5"
             >
               {t('nav.donate')}
             </button>
@@ -137,7 +137,7 @@ export default function Navigation({
 
       {/* Mobile Nav Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-slate-100 px-6 py-4 space-y-1 text-sm font-semibold text-slate-700 text-left shadow-card-hover">
+        <div className="lg:hidden bg-white border-t border-slate-100 px-4 sm:px-6 py-4 space-y-1 text-sm font-semibold text-slate-700 text-left shadow-card-hover max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           <p className="px-3 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{t('nav.mini_menu_label')}</p>
           {DRAWER_ITEMS.map(({ id, label, icon: Icon }) => (
             <button

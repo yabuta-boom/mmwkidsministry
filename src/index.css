@@ -17,6 +17,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -170,7 +171,7 @@
 
   /* ===== Section shell ===== */
   .section {
-    @apply py-14 sm:py-20;
+    @apply py-10 sm:py-20;
   }
   .container-app {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;

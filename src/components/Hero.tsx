@@ -100,12 +100,12 @@ export default function Hero({
       <div className="hidden sm:block absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-100/40 rounded-full blur-3xl pointer-events-none -mr-40 -mt-40" aria-hidden="true" />
       <div className="hidden sm:block absolute bottom-0 left-0 w-[400px] h-[400px] bg-amber-100/30 rounded-full blur-3xl pointer-events-none -ml-40 -mb-40" aria-hidden="true" />
 
-      <div className="container-app pt-10 sm:pt-14 pb-14 sm:pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+      <div className="container-app pt-6 sm:pt-14 pb-10 sm:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-14 items-center">
 
           {/* Text Content */}
           <motion.div
-            className="lg:col-span-7 space-y-8 text-center lg:text-left order-2 lg:order-1"
+            className="lg:col-span-7 space-y-5 sm:space-y-8 text-center lg:text-left order-2 lg:order-1"
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
@@ -125,27 +125,27 @@ export default function Hero({
             </p>
 
             {/* Quick 3 Pillar Category Selector Buttons */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {pillarButtons.map(({ num, onClick, icon: Icon, color, label }) => (
                 <button
                   key={label}
                   onClick={onClick}
-                  className={`flex items-center gap-3 text-left rounded-2xl bg-white border border-slate-200 text-slate-800 pl-3 pr-4 py-3 shadow-card hover:shadow-card-hover transition-all ${
+                  className={`flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3 rounded-2xl bg-white border border-slate-200 text-slate-800 px-2 sm:pl-3 sm:pr-4 py-2.5 sm:py-3 shadow-card hover:shadow-card-hover transition-all ${
                     color === 'pink' ? 'hover:border-pink-300 hover:bg-pink-50' :
                     color === 'indigo' ? 'hover:border-indigo-300 hover:bg-indigo-50' :
                     'hover:border-amber-300 hover:bg-amber-50'
                   }`}
                 >
                   <span
-                    className={`inline-flex items-center justify-center gap-1.5 h-9 min-w-9 px-2.5 rounded-xl shrink-0 ${
+                    className={`inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-2 sm:h-9 sm:min-w-9 sm:px-2.5 rounded-xl shrink-0 ${
                       color === 'pink' ? 'bg-pink-50 text-pink-600' :
                       color === 'indigo' ? 'bg-indigo-50 text-indigo-600' :
                       'bg-amber-50 text-amber-600'
                     }`}
                   >
-                    <span className="text-[11px] font-black tracking-widest">{num}</span>
+                    <span className="text-[10px] sm:text-[11px] font-black tracking-widest">{num}</span>
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
+                      className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
                         color === 'pink' ? 'text-pink-500 fill-pink-500' :
                         color === 'indigo' ? 'text-indigo-600' :
                         'text-amber-500'
@@ -153,13 +153,13 @@ export default function Hero({
                       aria-hidden="true"
                     />
                   </span>
-                  <span className="flex-1 min-w-0 text-[13px] font-bold leading-snug">{label}</span>
+                  <span className="flex-1 min-w-0 text-[11px] sm:text-[13px] font-bold leading-tight sm:leading-snug">{label}</span>
                 </button>
               ))}
             </div>
 
             {/* Main Action CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-2">
               <button
                 onClick={onNavigateToDonate}
                 className="btn btn-lg btn-primary w-full sm:w-auto rounded-full px-5 sm:px-10 whitespace-normal sm:whitespace-nowrap"

@@ -247,12 +247,12 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 py-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
+    <div className="min-h-screen bg-slate-50/60 pt-6 pb-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
       <div className="max-w-7xl mx-auto space-y-10">
 
         {/* Header Title */}
         <div className="text-center max-w-3xl mx-auto space-y-5">
-          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? (
               <>የ<span className="text-indigo-600">4ቱ ዋና ፕሮጀክቶች</span> ዝርዝር እቅድ</>
             ) : (
@@ -267,7 +267,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
         </div>
 
         {/* Project Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
           {categoriesList.map((cat) => {
             const Icon = cat.icon;
             return (
@@ -280,7 +280,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                 }`}
               >
                 <div>
-                  <div className="relative h-48 bg-slate-900 overflow-hidden">
+                  <div className="relative h-36 sm:h-48 bg-slate-900 overflow-hidden">
                     <img
                       src={cat.image}
                       alt={cat.title}
@@ -295,9 +295,9 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                     </div>
                   </div>
 
-                  <div className="p-6 space-y-4">
+                  <div className="p-4 sm:p-6 space-y-3 sm:space-y-4">
                     <div className="space-y-1.5">
-                      <h3 className="text-lg font-black text-slate-900 leading-snug tracking-tight text-balance">{cat.title}</h3>
+                      <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight text-balance">{cat.title}</h3>
                       <p className="text-sm text-slate-500 font-medium leading-relaxed line-clamp-2">{cat.subtitle}</p>
                     </div>
 
@@ -309,7 +309,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                       </span>
                       <ul className="space-y-2 text-sm text-slate-700 font-medium">
                         {cat.highlights.map((h, idx) => (
-                          <li key={idx} className="flex items-start gap-2.5">
+                          <li key={idx} className={`${idx >= 2 ? 'hidden sm:flex' : 'flex'} items-start gap-2.5`}>
                             <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${
                               cat.color === 'pink' ? 'text-pink-500' : cat.color === 'indigo' ? 'text-indigo-500' : cat.color === 'amber' ? 'text-amber-500' : cat.color === 'emerald' ? 'text-emerald-500' : 'text-slate-500'
                             }`} aria-hidden="true" />
@@ -321,7 +321,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                   </div>
                 </div>
 
-                <div className="p-6 pt-0 border-t border-slate-100 flex items-center text-sm font-bold">
+                <div className="p-4 sm:p-6 pt-0 border-t border-slate-100 flex items-center text-sm font-bold">
                   <span className={`group-hover:underline flex items-center gap-1.5 ${
                     cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : cat.color === 'emerald' ? 'text-emerald-600' : 'text-slate-700'
                   }`}>
@@ -341,7 +341,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 relative text-left shadow-pop border border-slate-100 max-h-[90vh] overflow-y-auto my-auto"
+                className="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-8 space-y-6 relative text-left shadow-pop border border-slate-100 max-h-[90dvh] overflow-y-auto my-auto"
                 role="dialog"
                 aria-modal="true"
               >

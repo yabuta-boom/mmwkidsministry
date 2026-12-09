@@ -113,7 +113,7 @@ function DialCodePicker({
       </button>
 
       {open && (
-        <div role="listbox" aria-label={am ? 'የአገር ስልክ ኮድ' : 'Country dialing code'} className="absolute left-0 top-full mt-1 w-72 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-20 p-1.5">
+        <div role="listbox" aria-label={am ? 'የአገር ስልክ ኮድ' : 'Country dialing code'} className="absolute left-0 top-full mt-1 w-[min(18rem,calc(100vw-3rem))] max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl z-20 p-1.5">
           {PHONE_CODES.map((c) => {
             const selected = c.code === value;
             return (
@@ -353,13 +353,13 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97 }}
         transition={{ duration: 0.22 }}
-        className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80 my-auto text-left relative flex flex-col max-h-[94vh]"
+        className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80 my-auto text-left relative flex flex-col max-h-[94dvh]"
         role="dialog"
         aria-modal="true"
         aria-label={am ? 'አባል ይሁኑ' : 'Become a Member'}
       >
         {/* Header */}
-        <div className="px-6 sm:px-8 py-5 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="px-4 sm:px-8 py-5 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl overflow-hidden ring-1 ring-slate-200 bg-white shrink-0">
               <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
@@ -502,9 +502,9 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
 
                     return (
                       <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <HandHeart className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />
-                          <p className="text-xs font-black text-slate-900 min-w-0 flex-1 truncate">
+                          <p className="text-xs font-black text-slate-900 min-w-0 flex-1 truncate basis-full sm:basis-auto">
                             {title}
                             {overdue > 0 && (
                               <span className="ml-1.5 font-bold text-amber-700">
@@ -518,14 +518,14 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                               min={0}
                               value={giveAmount}
                               onChange={(e) => setGiveAmount(e.target.value)}
-                              className="w-20 h-8 px-2 text-xs font-bold text-slate-900 rounded-lg border border-slate-300 text-right shrink-0"
+                              className="w-20 h-10 sm:h-8 px-2 text-xs font-bold text-slate-900 rounded-lg border border-slate-300 text-right shrink-0"
                               aria-label={am ? 'የልገሳ መጠን' : 'Gift amount'}
                             />
                           ) : (
                             <button
                               type="button"
                               onClick={() => { setGiveAmount(String(suggested)); setEditingCycle(true); }}
-                              className="h-8 px-2.5 rounded-lg text-xs font-black text-indigo-700 tabular-nums hover:bg-indigo-100 shrink-0"
+                              className="h-10 sm:h-8 px-2.5 rounded-lg text-xs font-black text-indigo-700 tabular-nums hover:bg-indigo-100 shrink-0"
                               title={am ? 'መጠኑን ያስተካክሉ' : 'Change amount'}
                             >
                               {suggested.toLocaleString()} {m.currency}
@@ -534,7 +534,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                           <button
                             type="button"
                             onClick={() => cycleFileRef.current?.click()}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                            className={`w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                               giveShot ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-500 border border-slate-200 hover:text-indigo-600'
                             }`}
                             aria-label={am ? 'የልገሳ ስክሪንሾት ያክሉ' : 'Attach donation screenshot'}
@@ -545,7 +545,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                           <button
                             type="button"
                             onClick={submitCycleGiving}
-                            className="h-8 px-3 rounded-lg bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shrink-0"
+                            className="h-10 sm:h-8 px-3 rounded-lg bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shrink-0"
                           >
                             {am ? 'ክፈል' : 'Give'}
                           </button>
@@ -553,7 +553,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                             <button
                               type="button"
                               onClick={() => setGiveShot(null)}
-                              className="w-6 h-6 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 sm:w-6 sm:h-6 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0"
                               aria-label={am ? 'ስክሪንሾት አስወግድ' : 'Remove screenshot'}
                             >
                               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -610,7 +610,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                       type="button"
                       onClick={() => setPortalMode('join')}
                       aria-pressed={portalMode === 'join'}
-                      className={`px-3 sm:px-4 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${portalMode === 'join' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 border border-transparent'}`}
+                      className={`px-3 sm:px-4 py-2 min-h-11 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${portalMode === 'join' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 border border-transparent'}`}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5" aria-hidden="true" />
@@ -621,7 +621,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                       type="button"
                       onClick={() => setPortalMode('login')}
                       aria-pressed={portalMode === 'login'}
-                      className={`px-3 sm:px-4 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${portalMode === 'login' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 border border-transparent'}`}
+                      className={`px-3 sm:px-4 py-2 min-h-11 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${portalMode === 'login' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 border border-transparent'}`}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
@@ -679,7 +679,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                             type="button"
                             onClick={() => setShowLoginPhone((s) => !s)}
                             aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                           >
                             {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                           </button>
@@ -909,7 +909,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
               {/* Member Type */}
               <div>
                 <span className="label">{am ? 'የሚሰጡት በ:' : 'I am giving as:'}</span>
-                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setMemberType('person')}
@@ -997,7 +997,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
 
               {/* Custom Amount (small currency filter above the input) */}
               <div>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <span className="text-sm font-semibold text-slate-700">
                     {am ? 'ምን ያህል መስጠት ይፈልጋሉ?' : 'How much would you like to give?'}
                   </span>
@@ -1065,7 +1065,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
               {/* Frequency */}
               <div>
                 <span className="label">{am ? 'በምን ድግግሞሽ ይሰጣሉ?' : 'How often will you give?'}</span>
-                <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {frequencies.map((f) => (
                     <button
                       key={f.key}

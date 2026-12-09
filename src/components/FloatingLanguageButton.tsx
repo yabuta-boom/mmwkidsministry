@@ -8,7 +8,7 @@ export default function FloatingLanguageButton() {
   return (
     <button
       onClick={toggleLanguage}
-      className="fixed bottom-5 right-5 z-50 btn rounded-full bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 shadow-pop"
+      className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-30 btn rounded-full bg-slate-900 text-white hover:bg-slate-800 border border-slate-700 shadow-pop px-3 sm:px-4 min-h-11"
       title={language === 'en' ? 'Switch to Amharic (ወደ አማርኛ ቀይር)' : 'Switch to English'}
       aria-label={language === 'en' ? 'Switch language to Amharic' : 'Switch language to English'}
     >

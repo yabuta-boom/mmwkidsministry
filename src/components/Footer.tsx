@@ -22,8 +22,8 @@ export default function Footer({
   const { t, language } = useLanguage();
 
   return (
-    <footer className="bg-slate-950 text-slate-400 py-16 border-t border-slate-800/70">
-      <div className="container-app grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+    <footer className="bg-slate-950 text-slate-400 py-10 sm:py-16 border-t border-slate-800/70">
+      <div className="container-app grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
 
         {/* Brand */}
         <div className="space-y-4 text-left">
@@ -141,8 +141,7 @@ export default function Footer({
             </svg>
             <span className="hidden sm:inline">{language === 'am' ? 'በቴሌግራም ይቀላቀሉን' : 'Join us on Telegram'}</span>
           </a>
-          <p className="sm:hidden">{t('footer.copyright')}</p>
-          <p className="hidden sm:block">{t('footer.copyright')}</p>
+          <p className="text-center">{t('footer.copyright')}</p>
         </div>
       </div>
     </footer>

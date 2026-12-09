@@ -41,6 +41,17 @@ export interface PaymentProof {
   timestamp: string; // ISO string
   status: 'received' | 'verified';
   currency?: string;
+  // True once the admin pressed "+" to credit this screenshot to Total Raised.
+  countedInTotal?: boolean;
+}
+
+export interface Expense {
+  id: string;
+  title: string;
+  amount: number;
+  category: string;
+  note?: string;
+  timestamp: string; // ISO string
 }
 
 export interface MembershipRequest {

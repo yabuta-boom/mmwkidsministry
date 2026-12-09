@@ -532,7 +532,7 @@ export default function MemorySection() {
       <div className="container-app">
 
         {/* Section Header */}
-        <div className="text-left max-w-3xl space-y-4 mb-12">
+        <div className="text-left max-w-3xl space-y-4 mb-8 sm:mb-12">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? 'የሰንበት ትምህርት ቤት የትዝታ ማዕከል' : 'Sunday School Memory Hub'}
           </h2>
@@ -630,10 +630,10 @@ export default function MemorySection() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-md flex flex-col z-45"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-md flex flex-col z-50"
           >
             {/* Gallery Navbar Header */}
-            <div className="border-b border-slate-200 bg-white shadow-sm py-4 px-6 sm:px-10 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-4">
+            <div className="border-b border-slate-200 bg-white shadow-sm py-3 px-3 sm:px-10 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2 sm:gap-4">
               <div className="flex items-center gap-3 self-start sm:self-center">
                 <button
                   onClick={() => setSelectedCategory(null)}
@@ -703,7 +703,7 @@ export default function MemorySection() {
             </div>
 
             {/* Scrollable Gallery Content Area */}
-            <div className="flex-1 overflow-y-auto bg-slate-50 py-10 px-6 sm:px-10">
+            <div className="flex-1 overflow-y-auto bg-slate-50 py-5 px-3 sm:py-10 sm:px-10">
               <div className="max-w-7xl mx-auto space-y-8">
                 
                 {/* Grid of Photo Cards */}
@@ -728,7 +728,7 @@ export default function MemorySection() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
                     <AnimatePresence>
                       {displayedPhotos.map((photo) => (
                         <motion.div
@@ -770,28 +770,28 @@ export default function MemorySection() {
                           </div>
 
                           {/* Info Area */}
-                          <div className="p-5 space-y-3 flex-1 flex flex-col">
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                              <span className="flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5" /> {photo.date}
+                          <div className="p-3 sm:p-5 space-y-2 sm:space-y-3 flex-1 flex flex-col">
+                            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider text-slate-500">
+                              <span className="flex items-center gap-1 sm:gap-1.5">
+                                <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {photo.date}
                               </span>
-                              <span className="flex items-center gap-1.5 truncate">
+                              <span className="hidden sm:flex items-center gap-1.5 truncate">
                                 <User className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{photo.photographer}</span>
                               </span>
                             </div>
-                            <h4 className="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-1">
+                            <h4 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-2 sm:line-clamp-1">
                               {photo.title}
                             </h4>
-                            <p className="text-sm text-slate-500 line-clamp-2 leading-relaxed flex-1">
+                            <p className="hidden sm:block text-sm text-slate-500 line-clamp-2 leading-relaxed flex-1">
                               {photo.description}
                             </p>
 
                             {/* Likes Footer */}
-                            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                              <span className="text-[11px] text-slate-500">Addis Ababa Center</span>
+                            <div className="pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between">
+                              <span className="hidden sm:inline text-[11px] text-slate-500">Addis Ababa Center</span>
                               <button
                                 onClick={(e) => handleLikePhoto(photo.id, e)}
-                                className="flex items-center gap-1.5 px-3 min-h-11 rounded-full bg-slate-100 text-orange-600 text-xs font-bold border border-slate-200 hover:bg-orange-50 hover:border-orange-200 transition-colors"
+                                className="flex items-center gap-1.5 px-3 min-h-11 rounded-full bg-slate-100 text-orange-600 text-xs font-bold border border-slate-200 hover:bg-orange-50 hover:border-orange-200 transition-colors ml-auto"
                               >
                                 <Heart className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
                                 <span>{photo.likes}</span>

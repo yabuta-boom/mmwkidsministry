@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost } from '../types';
+import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense } from '../types';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
@@ -10,13 +10,13 @@ import {
   Trash2, Plus, Edit2, LogOut, Save,
   Heart, School, Search, CheckCircle2, KeyRound,
   Camera, Globe, Home,
-  Zap, Baby, ScrollText, PhoneCall, Music2, Armchair,
+  Baby, ScrollText, PhoneCall, Music2, Armchair,
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
-  Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame
+  Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame,
+  Wallet, ReceiptText, MinusCircle
 } from 'lucide-react';
 import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, 
 christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
-
 interface AdminDashboardProps {
   isOpen: boolean;
   onClose: () => void;
@@ -37,6 +37,11 @@ interface AdminDashboardProps {
   paymentProofs?: PaymentProof[];
   onUpdatePaymentProof?: (proof: PaymentProof) => void;
   onDeletePaymentProof?: (id: string) => void;
+  onMarkProofsCounted?: (ids: string[]) => void;
+  // Expenses — subtracted from the Total Raised balance
+  expenses?: Expense[];
+  onAddExpense?: (expense: Expense) => void;
+  onDeleteExpense?: (id: string) => void;
   // Membership requests (Become a Member form)
   membershipRequests?: MembershipRequest[];
   onUpdateMembershipRequest?: (request: MembershipRequest) => void;
@@ -56,9 +61,10 @@ interface AdminDashboardProps {
 interface ProofRowData {
   id: string;
   name: string;
-  kind: 'Donation' | 'Membership' | 'Sample' | 'Member' | 'Request';
+  kind: 'Donation' | 'Membership' | 'Member' | 'Request';
   statusLabel: string;
   statusOk: boolean;
+  counted?: boolean;
   amountLine: string;
   categoryLine: string;
   bankLine: string;
@@ -75,6 +81,14 @@ interface DetailViewerData {
   fields: { label: string; value: string }[];
 }
 
+function moneyLabel(amount: number, currency?: string): string {
+  const value = amount.toLocaleString();
+  if (currency === 'USD') return `$${value}`;
+  if (currency === 'EUR') return `€${value}`;
+  if (currency === 'CAD') return `CA$${value}`;
+  return `${value} ${currency || 'ETB'}`;
+}
+
 function goalLabel(g: GoalType): string {
   return g === 'children'
     ? 'Category 1 • Children Support'
@@ -85,17 +99,19 @@ function goalLabel(g: GoalType): string {
         : 'Category 4 • Sunday School';
 }
 
-/* One card for a screenshot row (used for donations, memberships and samples) */
+/* One card for a screenshot-backed payment / membership row */
 function ProofRowCard({
   row,
   onOpen,
   onVerify,
+  onAddToTotal,
   onContact,
   onDelete
 }: {
   row: ProofRowData;
   onOpen?: (row: ProofRowData) => void;
   onVerify?: () => void;
+  onAddToTotal?: () => void;
   onContact?: () => void;
   onDelete?: () => void;
 }) {
@@ -122,9 +138,6 @@ function ProofRowCard({
           <img src={row.screenshot} alt={`${row.name} screenshot`} className="h-full w-full object-cover" />
         ) : (
           <ImageIcon className="w-7 h-7 text-slate-300" aria-hidden="true" />
-        )}
-        {row.kind === 'Sample' && (
-          <span className="absolute top-1 right-1 rounded bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5">SAMPLE</span>
         )}
       </button>
 
@@ -204,6 +217,16 @@ function ProofRowCard({
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Mark Verified
           </button>
         )}
+        {row.kind === 'Donation' && row.statusOk && row.counted && (
+          <span className="btn btn-xs min-h-11 bg-emerald-50 text-emerald-700 cursor-default">
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Added to Total
+          </span>
+        )}
+        {row.kind === 'Donation' && row.statusOk && !row.counted && onAddToTotal && (
+          <button type="button" onClick={onAddToTotal} className="btn btn-xs min-h-11 bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add to Total
+          </button>
+        )}
         {(row.kind === 'Membership' || row.kind === 'Request') && !row.statusOk && onContact && (
           <button type="button" onClick={onContact} className="btn btn-xs min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white">
             <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" /> Mark Contacted
@@ -236,6 +259,10 @@ export default function AdminDashboard({
   paymentProofs = [],
   onUpdatePaymentProof,
   onDeletePaymentProof,
+  onMarkProofsCounted,
+  expenses = [],
+  onAddExpense,
+  onDeleteExpense,
   membershipRequests = [],
   onUpdateMembershipRequest,
   onDeleteMembershipRequest,
@@ -248,7 +275,7 @@ export default function AdminDashboard({
   const am = language === 'am';
 
   // Active Tab
-  type TabType = 'overview' | 'donations' | 'children' | 'memories' | 'members' | 'settings';
+  type TabType = 'overview' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'settings';
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
   // Overview / Home Banner state
@@ -256,6 +283,11 @@ export default function AdminDashboard({
   const [editDonorInput, setEditDonorInput] = useState<string>(donorCount.toString());
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
   const [showExactEditor, setShowExactEditor] = useState(false);
+  // Expense form state
+  const [expenseTitle, setExpenseTitle] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [expenseCategory, setExpenseCategory] = useState('Program');
+  const [expenseNote, setExpenseNote] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [detailViewer, setDetailViewer] = useState<DetailViewerData | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -346,6 +378,52 @@ export default function AdminDashboard({
     setShowExactEditor(false);
     setSaveSuccessMsg('Exact home page totals saved — live on the site now!');
     setTimeout(() => setSaveSuccessMsg(''), 3500);
+  };
+
+  const totalExpenses = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+
+  const handleAddExpenseSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseFloat(expenseAmount);
+    if (!expenseTitle.trim()) {
+      showFeedback(am ? 'የወጪውን ርዕስ ያስገቡ።' : 'Please enter an expense title.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showFeedback(am ? 'ትክክለኛ የወጪ መጠን ያስገቡ።' : 'Please enter a valid expense amount.');
+      return;
+    }
+    const expense: Expense = {
+      id: `exp-${Date.now()}`,
+      title: expenseTitle.trim(),
+      amount,
+      category: expenseCategory,
+      note: expenseNote.trim() || undefined,
+      timestamp: new Date().toISOString(),
+    };
+    onAddExpense?.(expense);
+    setExpenseTitle('');
+    setExpenseAmount('');
+    setExpenseNote('');
+    showFeedback(
+      am
+        ? `ወጪ ተመዝግቧል — $${amount.toLocaleString()} ከጠቅላላው ተቀናሽ ሆኗል።`
+        : `Expense recorded — $${amount.toLocaleString()} deducted from Total Raised.`
+    );
+  };
+
+  const handleDeleteExpenseClick = (expense: Expense) => {
+    if (!window.confirm(
+      am
+        ? `«${expense.title}» የሚለውን ወጪ ያጥፉ? $${expense.amount.toLocaleString()} ወደ ጠቅላላው ይመለሳል።`
+        : `Delete the expense “${expense.title}”? $${expense.amount.toLocaleString()} will be added back to Total Raised.`
+    )) return;
+    onDeleteExpense?.(expense.id);
+    showFeedback(
+      am
+        ? `ወጪ ተሰርዟል — $${expense.amount.toLocaleString()} ወደ ጠቅላላው ተመልሷል።`
+        : `Expense deleted — $${expense.amount.toLocaleString()} restored to Total Raised.`
+    );
   };
 
   const startPrayerEdit = (prayer: PrayerPost) => {
@@ -483,14 +561,17 @@ export default function AdminDashboard({
     reader.readAsDataURL(file);
   };
 
-  /* Merged donor list: recorded donations + bank-transfer proofs not yet recorded + sample previews */
-  const donorRows: { key: string; source: 'donation' | 'proof' | 'sample'; donation?: Donation; proof?: PaymentProof; row: ProofRowData; goal: GoalType; currency: 'USD' | 'ETB' | 'EUR' }[] = [];
+  /* Donor list: ONLY payments that carry a screenshot. Anything without proof
+     of transfer (including old sample gifts) is removed from this view. */
+  const donorRows: { key: string; source: 'donation' | 'proof'; donation?: Donation; proof?: PaymentProof; row: ProofRowData; goal: GoalType; currency: 'USD' | 'ETB' | 'EUR' }[] = [];
   const usedProofs = new Set<string>();
   donations.forEach((d) => {
     const matched = paymentProofs.find(
-      (p) => !usedProofs.has(p.id) && p.amount === d.amount && p.goal === d.goal && (p.donorName === d.name || (d.isAnonymous && /anon/i.test(p.donorName)))
+      (p) => !usedProofs.has(p.id) && !!p.screenshot && p.amount === d.amount && p.goal === d.goal && (p.donorName === d.name || (d.isAnonymous && /anon/i.test(p.donorName)))
     );
-    if (matched) usedProofs.add(matched.id);
+    // No screenshot => no payment record in the admin list.
+    if (!matched || !matched.screenshot) return;
+    usedProofs.add(matched.id);
     const currency = d.paymentCurrency === 'ETB' || d.paymentCurrency === 'USD' || d.paymentCurrency === 'EUR' ? d.paymentCurrency : 'USD';
     const amountLabel = d.paymentCurrency === 'ETB'
       ? `${d.amount.toLocaleString()} ETB`
@@ -508,19 +589,20 @@ export default function AdminDashboard({
         id: `d-${d.id}`,
         name: d.isAnonymous ? 'Anonymous Donor' : d.name,
         kind: 'Donation',
-        statusLabel: matched ? (matched.status === 'verified' ? 'Verified ✓' : 'Pending') : 'Recorded',
-        statusOk: matched ? matched.status === 'verified' : true,
+        statusLabel: matched.status === 'verified' ? 'Verified ✓' : 'Pending',
+        statusOk: matched.status === 'verified',
+        counted: !!matched.countedInTotal,
         amountLine: amountLabel,
         categoryLine: goalLabel(d.goal),
         bankLine: d.paymentMethod ? `Via ${d.paymentMethod}` : 'Via website',
         addressLine: d.isAnonymous ? 'Anonymous giver — address not shared' : 'No street address captured for this gift',
         dateLine: new Date(d.timestamp).toLocaleString(),
-        screenshot: matched?.screenshot
+        screenshot: matched.screenshot
       }
     });
   });
   paymentProofs.forEach((p) => {
-    if (usedProofs.has(p.id)) return;
+    if (usedProofs.has(p.id) || !p.screenshot) return;
     donorRows.push({
       key: `p-${p.id}`,
       source: 'proof',
@@ -533,7 +615,8 @@ export default function AdminDashboard({
         kind: 'Donation',
         statusLabel: p.status === 'verified' ? 'Verified ✓' : 'Pending',
         statusOk: p.status === 'verified',
-        amountLine: `${p.amount.toLocaleString()} ETB`,
+        counted: !!p.countedInTotal,
+        amountLine: moneyLabel(p.amount, p.currency),
         categoryLine: goalLabel(p.goal),
         bankLine: `Bank proof via ${p.channel}`,
         addressLine: 'Addis Ababa, Ethiopia (no street address captured)',
@@ -542,6 +625,7 @@ export default function AdminDashboard({
       }
     });
   });
+
   const donorSearchTerm = (donationSearch || '').toLowerCase();
   const visibleDonorRows = donorRows.filter(
     (r) => !donorSearchTerm || r.row.name.toLowerCase().includes(donorSearchTerm) || r.row.amountLine.toLowerCase().includes(donorSearchTerm)
@@ -588,7 +672,7 @@ export default function AdminDashboard({
         { label: 'Amount', value: entry.row.amountLine },
         { label: 'Category', value: entry.row.categoryLine },
         { label: 'Method', value: entry.row.bankLine },
-        { label: 'Screenshot', value: entry.row.screenshot ? (entry.source === 'sample' ? 'Sample preview — shown above' : 'Uploaded by donor — shown above') : 'No screenshot for this record' },
+        { label: 'Screenshot', value: entry.row.screenshot ? 'Uploaded by donor — shown above' : 'No screenshot for this record' },
         { label: 'Status', value: entry.source === 'proof' ? (proofPending ? 'Pending — verify the screenshot below' : 'Verified ✓') : entry.row.statusLabel },
         ...((entry.donation?.message) ? [{ label: 'Note', value: entry.donation.message }] : []),
         ...((entry.proof?.message) ? [{ label: 'Donor note', value: entry.proof.message }] : []),
@@ -787,6 +871,44 @@ export default function AdminDashboard({
   });
 
   const pendingProofs = paymentProofs.filter((p) => p.status !== 'verified').length;
+  const uncountedVerifiedProofs = paymentProofs.filter(
+    (p) => p.status === 'verified' && !p.countedInTotal && !!p.screenshot
+  );
+  const uncountedVerifiedTotal = uncountedVerifiedProofs.reduce(
+    (sum, p) => sum + (Number(p.amount) || 0),
+    0
+  );
+
+  // A verified screenshot is only ever ADDED to the running total when the
+  // admin explicitly presses "+". This prevents double-counting and keeps a
+  // clear audit trail of which screenshots have already been credited.
+  const creditProofsToTotal = (proofs: PaymentProof[]) => {
+    const ready = proofs.filter((p) => p.status === 'verified' && !p.countedInTotal && !!p.screenshot);
+    if (ready.length === 0) {
+      showFeedback(
+        am
+          ? 'ለመደመር የተረጋገጠ ስክሪንሾት የለም። መጀመሪያ ስክሪንሾቱን ያረጋግጡ።'
+          : 'No verified screenshots are waiting to be added. Verify a screenshot first.'
+      );
+      return;
+    }
+    const credit = ready.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const ok = window.confirm(
+      am
+        ? `$${credit.toLocaleString()} ወደ ጠቅላላው ይጨመር? አዲሱ ጠቅላላ $${(totalRaised + credit).toLocaleString()} ይሆናል።`
+        : `Add $${credit.toLocaleString()} to Total Raised? The new total will be $${(totalRaised + credit).toLocaleString()}.`
+    );
+    if (!ok) return;
+    onUpdateTotalRaised(totalRaised + credit);
+    onMarkProofsCounted?.(ready.map((p) => p.id));
+    showFeedback(
+      am
+        ? `$${credit.toLocaleString()} ተጨምሯል። አሁን ያለው ጠቅላላ $${(totalRaised + credit).toLocaleString()} ነው።`
+        : `Added $${credit.toLocaleString()} to the total. The new total is $${(totalRaised + credit).toLocaleString()}.`
+    );
+  };
+
+  const handleAddAllVerifiedToTotal = () => creditProofsToTotal(paymentProofs);
 
   const tabBtn = (tab: TabType) =>
     `btn btn-sm min-h-11 rounded-xl ${activeTab === tab ? 'btn-primary' : 'btn-secondary'}`;
@@ -853,7 +975,10 @@ export default function AdminDashboard({
                   <Home className="w-4 h-4" aria-hidden="true" /> {am ? 'አጠቃላይ እይታ' : 'Overview'}
                 </button>
                 <button onClick={() => setActiveTab('donations')} className={tabBtn('donations')}>
-                  <ScrollText className="w-4 h-4" aria-hidden="true" /> {am ? 'ልገሳዎች' : 'Donations'} ({donations.length})
+                  <ScrollText className="w-4 h-4" aria-hidden="true" /> {am ? 'ልገሳዎች' : 'Donations'} ({donorRows.length})
+                </button>
+                <button onClick={() => setActiveTab('expenses')} className={tabBtn('expenses')}>
+                  <Wallet className="w-4 h-4" aria-hidden="true" /> {am ? 'ወጪዎች' : 'Expenses'} ({expenses.length})
                 </button>
                 <button onClick={() => setActiveTab('children')} className={tabBtn('children')}>
                   <Heart className="w-4 h-4" aria-hidden="true" /> {am ? 'ህፃናት' : 'Children'} ({childrenList.length})
@@ -875,9 +1000,21 @@ export default function AdminDashboard({
 
                   {/* Quick Stat Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
-                    <div className="card p-4">
+                    <div className="card p-4 flex flex-col">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የተሰበሰበ ጠቅላላ' : 'Total Raised'}</span>
                       <span className="text-lg sm:text-xl font-black text-slate-900">${totalRaised.toLocaleString()} USD</span>
+                      <button
+                        type="button"
+                        onClick={handleAddAllVerifiedToTotal}
+                        disabled={uncountedVerifiedProofs.length === 0}
+                        className="mt-2 inline-flex items-center gap-1.5 self-start rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-black text-indigo-700 hover:bg-indigo-100 transition-colors min-h-9 disabled:opacity-45 disabled:cursor-not-allowed"
+                        title="Add every verified screenshot that has not yet been credited to the total"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        {uncountedVerifiedProofs.length > 0
+                          ? `${am ? 'የተረጋገጠ ጨምር' : 'Add verified'} (+${uncountedVerifiedTotal.toLocaleString()})`
+                          : am ? 'የተረጋገጠ የለም' : 'No verified to add'}
+                      </button>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ ለጋሾች' : 'Total Donors'}</span>
@@ -893,9 +1030,34 @@ export default function AdminDashboard({
                     </div>
                   </div>
 
+                  {pendingProofs > 0 && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                          <ImageIcon className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-black text-amber-900">
+                            {pendingProofs} {am ? 'ስክሪንሾት ለማረጋገጥ በመጠባበቅ ላይ' : `screenshot${pendingProofs === 1 ? '' : 's'} awaiting review`}
+                          </p>
+                          <p className="text-xs font-medium text-amber-800">
+                            {am ? 'ስክሪንሾቱን ይክፈቱ፣ ያረጋግጡ፣ ከዚያ ጠቅላላውን በራስ-ሰር ያስሉ።' : 'Open the screenshot, verify it, then auto-calculate the total.'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('donations')}
+                        className="btn btn-sm bg-amber-600 hover:bg-amber-700 text-white rounded-xl sm:ml-auto shrink-0"
+                      >
+                        <Eye className="w-4 h-4" aria-hidden="true" /> {am ? 'አሁን ተመልከት' : 'Review now'}
+                      </button>
+                    </div>
+                  )}
+
                   <p className="text-xs text-slate-500 font-medium flex items-start gap-1.5">
                     <Info className="w-3.5 h-3.5 shrink-0 text-slate-400 mt-0.5" aria-hidden="true" />
-                    <span>{am ? 'እነዚህ መቁጠሪያዎች' : 'These counters are'} <strong>{am ? 'በእጅ' : 'manual'}</strong>{am ? ' ናቸው — ልገሳዎች በራሳቸው አይለውጧቸውም። ትክክለኛውን መጠን እራስዎ አስልተው ከታች ባለው አርታዒ ያስገቡ።' : ' — donations never change them automatically. Calculate the real amount yourself and enter it with the editor below.'}</span>
+                    <span>{am ? 'እነዚህ መቁጠሪያዎች' : 'These counters are'} <strong>{am ? 'በእጅ' : 'manual'}</strong>{am ? ' ናቸው። ስክሪንሾትን ካረጋገጡ በኋላ «+ የተረጋገጠ ጨምር» ይጫኑ፤ ወይም ትክክለኛውን ቁጥር ከታች ባለው አርታዒ ያስገቡ።' : ' — verify a screenshot, then press “+ Add verified” (or the + on a row) to credit it. You can also type an exact figure below.'}</span>
                   </p>
 
                   {/* Exact home page totals editor (replaces the old announcement-banner form) */}
@@ -1670,8 +1832,8 @@ export default function AdminDashboard({
                   {visibleDonorRows.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
                       <Users className="w-9 h-9 text-slate-300 mx-auto" aria-hidden="true" />
-                      <p className="text-sm font-semibold text-slate-500 mt-3">No donors match your search yet.</p>
-                      <p className="text-xs text-slate-400 mt-1">New gifts recorded on the website (and screenshots donors upload) appear here automatically.</p>
+                      <p className="text-sm font-semibold text-slate-500 mt-3">No screenshot-backed payments yet.</p>
+                      <p className="text-xs text-slate-400 mt-1">Only payments with an uploaded screenshot appear here. A gift without a screenshot cannot be verified, so it is removed from this list.</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -1682,6 +1844,9 @@ export default function AdminDashboard({
                             onOpen={() => openDonorRowDetail(entry)}
                             onVerify={entry.proof && entry.proof.status !== 'verified' && onUpdatePaymentProof
                               ? () => onUpdatePaymentProof({ ...(entry.proof as PaymentProof), status: 'verified' })
+                              : undefined}
+                            onAddToTotal={entry.proof && entry.proof.status === 'verified' && !entry.proof.countedInTotal
+                              ? () => creditProofsToTotal([entry.proof as PaymentProof])
                               : undefined}
                             onDelete={
                               entry.source === 'donation' && entry.donation
@@ -1699,6 +1864,140 @@ export default function AdminDashboard({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* TAB: EXPENSES — every entry is subtracted from Total Raised */}
+              {activeTab === 'expenses' && (
+                <div className="space-y-6">
+
+                  {/* Expense summary */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የቀረው ጠቅላላ' : 'Remaining Total Raised'}</span>
+                      <span className="text-lg sm:text-xl font-black text-slate-900">${totalRaised.toLocaleString()} USD</span>
+                    </div>
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ ወጪ' : 'Total Expenses'}</span>
+                      <span className="text-lg sm:text-xl font-black text-rose-600">-${totalExpenses.toLocaleString()} USD</span>
+                    </div>
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የወጪ መዝገቦች' : 'Expense Records'}</span>
+                      <span className="text-lg sm:text-xl font-black text-slate-900">{expenses.length}</span>
+                    </div>
+                  </div>
+
+                  {/* Record a new expense */}
+                  <form onSubmit={handleAddExpenseSubmit} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                        <ReceiptText className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-slate-900">{am ? 'አዲስ ወጪ ይመዝግቡ' : 'Record a new expense'}</p>
+                        <p className="text-xs text-slate-500 font-medium">
+                          {am ? 'እያንዳንዱ ወጪ ወዲያውኑ ከጠቅላላው ይቀናሻል።' : 'Each expense is subtracted from Total Raised immediately.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="expense-title" className="label">{am ? 'ርዕስ' : 'Title'}</label>
+                        <input
+                          id="expense-title"
+                          type="text"
+                          value={expenseTitle}
+                          onChange={(e) => setExpenseTitle(e.target.value)}
+                          placeholder={am ? 'ለምሳሌ፡ የትምህርት ቤት ወንበሮች' : 'e.g. School chairs'}
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="expense-amount" className="label">{am ? 'መጠን ($ USD)' : 'Amount ($ USD)'}</label>
+                        <input
+                          id="expense-amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={expenseAmount}
+                          onChange={(e) => setExpenseAmount(e.target.value)}
+                          placeholder="0.00"
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="expense-category" className="label">{am ? 'ምድብ' : 'Category'}</label>
+                        <select
+                          id="expense-category"
+                          value={expenseCategory}
+                          onChange={(e) => setExpenseCategory(e.target.value)}
+                          className="input"
+                        >
+                          <option value="Program">Program</option>
+                          <option value="Food & Meals">Food &amp; Meals</option>
+                          <option value="Education">Education</option>
+                          <option value="Construction">Construction</option>
+                          <option value="Transport">Transport</option>
+                          <option value="Medical">Medical</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="expense-note" className="label">{am ? 'ማስታወሻ (አማራጭ)' : 'Note (optional)'}</label>
+                        <input
+                          id="expense-note"
+                          type="text"
+                          value={expenseNote}
+                          onChange={(e) => setExpenseNote(e.target.value)}
+                          placeholder={am ? 'ተጨማሪ መረጃ' : 'Any extra detail'}
+                          className="input"
+                        />
+                      </div>
+                    </div>
+                    <button type="submit" className="btn btn-primary rounded-xl">
+                      <MinusCircle className="w-4 h-4" aria-hidden="true" /> {am ? 'ወጪ ጨምር' : 'Add Expense'}
+                    </button>
+                  </form>
+
+                  {/* Expense history */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <Wallet className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <h4 className="text-sm font-black text-slate-900">{am ? 'የወጪ ታሪክ' : 'Expense history'}</h4>
+                    </div>
+                    {expenses.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                        <ReceiptText className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+                        <p className="text-sm font-semibold text-slate-500 mt-2">{am ? 'እስካሁን ወጪ አልተመዘገበም።' : 'No expenses recorded yet.'}</p>
+                        <p className="text-xs text-slate-400 mt-1">{am ? 'ከላይ ወጪ ይጨምሩ፤ ከጠቅላላው ይቀናሻል።' : 'Add one above and it will count down from Total Raised.'}</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {expenses.map((exp) => (
+                          <div key={exp.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                              <MinusCircle className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-bold text-slate-900 break-words">{exp.title}</p>
+                              <p className="text-xs text-slate-500">{exp.category} • {new Date(exp.timestamp).toLocaleString()}</p>
+                              {exp.note && <p className="text-xs text-slate-500 mt-0.5">{exp.note}</p>}
+                            </div>
+                            <span className="text-sm font-black text-rose-600 shrink-0">-${exp.amount.toLocaleString()}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExpenseClick(exp)}
+                              className="btn btn-xs min-h-11 bg-red-50 hover:bg-red-100 text-red-600 shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

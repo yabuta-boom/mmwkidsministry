@@ -164,10 +164,10 @@ export default function DonationCenter({
   const stepLabel = 'block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2';
 
   return (
-    <section className="bg-slate-50/60 border-b border-slate-200/60" id="donate">
-      <div className="container-app pt-8 sm:pt-10 pb-12 sm:pb-14">
+    <section className="bg-slate-50/60 border-b border-slate-200/60">
+      <div className="container-app pt-6 sm:pt-10 pb-10 sm:pb-14">
 
-        <div className="text-center space-y-4 mb-8 max-w-3xl mx-auto">
+        <div className="text-center space-y-3 sm:space-y-4 mb-6 sm:mb-8 max-w-3xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? 'የስጦታ መንገድ' : 'How to Give'}
           </h2>
@@ -177,7 +177,7 @@ export default function DonationCenter({
               : 'Follow these 4 simple steps to give.'}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left mt-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 text-left mt-5 sm:mt-6">
             {[
               {
                 n: '1',
@@ -212,39 +212,39 @@ export default function DonationCenter({
                 color: 'text-amber-600 bg-amber-50 border-amber-200',
               },
             ].map((s) => (
-              <div key={s.n} className={`rounded-2xl border p-4 flex flex-col items-start gap-2 ${s.color.split(' ').slice(1).join(' ')}`}>
-                <span className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-white ${s.n === '1' ? 'bg-pink-500' : s.n === '2' ? 'bg-indigo-600' : s.n === '3' ? 'bg-emerald-500' : 'bg-amber-500'}`}>
+              <div key={s.n} className={`rounded-2xl border p-3 sm:p-4 flex flex-col items-start gap-1.5 sm:gap-2 ${s.color.split(' ').slice(1).join(' ')}`}>
+                <span className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-white text-xs sm:text-sm ${s.n === '1' ? 'bg-pink-500' : s.n === '2' ? 'bg-indigo-600' : s.n === '3' ? 'bg-emerald-500' : 'bg-amber-500'}`}>
                   {s.n}
                 </span>
-                <span className="font-bold text-slate-900 text-sm leading-tight">{language === 'am' ? s.am : s.en}</span>
-                <span className="text-xs text-slate-500 font-normal">{language === 'am' ? s.dAm : s.dEn}</span>
+                <span className="font-bold text-slate-900 text-[12px] sm:text-sm leading-tight">{language === 'am' ? s.am : s.en}</span>
+                <span className="hidden sm:block text-xs text-slate-500 font-normal">{language === 'am' ? s.dAm : s.dEn}</span>
               </div>
             ))}
           </div>
         </div>
 
         <div className="max-w-4xl mx-auto card rounded-3xl overflow-hidden">
-          <form onSubmit={handleSubmit} className="p-6 sm:p-10 space-y-10 text-left">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-10 space-y-7 sm:space-y-10 text-left">
 
             {/* Step 1: Designation */}
             <div className="space-y-4">
               <span className={stepLabel}>1. {language === 'am' ? 'የስጦታ ዓላማ ይምረጡ' : 'Choose which category to support'}</span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {goals.map(({ id, icon: Icon, activeClass, label }) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setSelectedGoal(id)}
                     aria-pressed={selectedGoal === id}
-                    className={`p-5 rounded-xl border font-semibold flex flex-col items-center justify-center gap-2.5 transition-all min-h-[88px] ${
+                    className={`p-2.5 sm:p-5 rounded-xl border font-semibold flex flex-col items-center justify-center gap-1.5 sm:gap-2.5 transition-all min-h-[74px] sm:min-h-[88px] ${
                       selectedGoal === id ? activeClass + ' shadow-sm' : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <Icon
-                      className={`w-6 h-6 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
+                      className={`w-5 h-5 sm:w-6 sm:h-6 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-bold text-slate-900 text-center leading-snug">{label}</span>
+                    <span className="text-[11px] sm:text-sm font-bold text-slate-900 text-center leading-tight sm:leading-snug">{label}</span>
                   </button>
                 ))}
               </div>
@@ -268,7 +268,7 @@ export default function DonationCenter({
                           type="button"
                           onClick={() => setCurrency(c)}
                           aria-pressed={currency === c}
-                          className={`h-7 px-2.5 rounded-full text-[11px] font-black transition-colors ${
+                          className={`h-9 min-w-9 px-2.5 sm:h-7 sm:min-w-0 rounded-full text-[11px] font-black transition-colors ${
                             currency === c ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
                           }`}
                         >
@@ -344,7 +344,7 @@ export default function DonationCenter({
             <div className="space-y-4">
               <span className={stepLabel}>3. {language === 'am' ? 'የስጦታ ቁጥር ይምረጡና ይላኩ' : 'Choose an account, copy it, and send the money'}</span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 {MINISTRY_ACCOUNTS.map((acc) => {
                   const Icon = acc.icon;
                   const active = selectedAccount === acc.id;
@@ -514,7 +514,7 @@ export default function DonationCenter({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="card max-w-md w-full p-8 text-center shadow-pop relative overflow-hidden max-h-[90vh] overflow-y-auto my-auto"
+              className="card max-w-md w-full p-5 sm:p-8 text-center shadow-pop relative overflow-hidden max-h-[90dvh] overflow-y-auto my-auto"
               role="alertdialog"
               aria-label={language === 'am' ? 'የልገሳ ማስረጃ ቀርቧል' : 'Donation proof submitted'}
             >

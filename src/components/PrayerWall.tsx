@@ -75,7 +75,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
   };
 
   return (
-    <section className="pt-8 sm:pt-10 pb-14 sm:pb-16 bg-white border-b border-slate-200/60" id="prayers">
+    <section className="pt-6 sm:pt-10 pb-10 sm:pb-16 bg-white border-b border-slate-200/60" id="prayers">
       <div className="container-app">
 
         {/* Section Header */}
@@ -91,7 +91,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
 
           {/* Write a Prayer Form Card */}
-          <div className="lg:col-span-4 card p-8 space-y-6 text-left">
+          <div className="lg:col-span-4 order-2 lg:order-1 card p-5 sm:p-8 space-y-6 text-left">
             <div className="space-y-1.5">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-indigo-600" aria-hidden="true" />
@@ -144,7 +144,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
 
               <div className="space-y-1.5">
                 <span className="label">{language === 'am' ? 'ምልክት ይምረጡ' : 'Select Sticker'}</span>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 min-[440px]:grid-cols-5 gap-2">
                   {stickers.map((s) => {
                     const Icon = STICKER_ICONS[s.key];
                     return (
@@ -181,9 +181,9 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
           </div>
 
           {/* Wall Grid */}
-          <div className="lg:col-span-8 space-y-5">
+          <div className="lg:col-span-8 order-1 lg:order-2 space-y-5">
             {prayers.length === 0 ? (
-              <div className="card p-10 sm:p-14 text-center space-y-3">
+              <div className="card p-6 sm:p-14 text-center space-y-3">
                 <div className="w-16 h-16 rounded-full bg-indigo-50 text-indigo-400 mx-auto flex items-center justify-center">
                   <HandHeart className="w-8 h-8" aria-hidden="true" />
                 </div>
@@ -246,7 +246,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
             )}
 
             {prayers.length > PER_PAGE && (
-              <div className="flex items-center justify-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
@@ -257,7 +257,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
                   <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-1">
                   {Array.from({ length: totalPages }).map((_, i) => (
                     <button
                       key={i}
@@ -265,7 +265,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
                       onClick={() => setPage(i)}
                       aria-label={`${language === 'am' ? 'ገጽ' : 'Page'} ${i + 1}`}
                       aria-current={i === currentPage}
-                      className="p-2 w-full flex items-center justify-center"
+                      className="w-10 h-10 shrink-0 p-0 flex items-center justify-center"
                     >
                       <span className={`block w-2.5 h-2.5 rounded-full transition-all ${
                         i === currentPage

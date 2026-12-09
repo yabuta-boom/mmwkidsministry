@@ -85,12 +85,12 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/20 py-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/20 pt-6 pb-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
       <div className="max-w-7xl mx-auto space-y-10">
 
         {/* Page Header */}
         <div className="text-center max-w-3xl mx-auto space-y-5">
-          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? (
               <>የሰንበት ትምህርት ቤታችን <span className="text-pink-600">ህፃናትና የክፍል ተማሪዎች</span></>
             ) : (
@@ -103,24 +103,24 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
         </div>
 
         {/* Class Age Group Summary Banner */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-6">
           {CLASS_GROUPS.map((g) => {
             const color = g.id === 'g1' ? 'pink' : g.id === 'g2' ? 'indigo' : 'amber';
             const Icon = getCategoryIcon(g.id);
             return (
-              <div key={g.id} className={`card card-hover p-6 flex flex-col items-center justify-center text-center gap-3 border min-h-44 ${color === 'pink' ? 'border-pink-100' : color === 'indigo' ? 'border-indigo-100' : 'border-amber-100'}`}>
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${color === 'pink' ? 'bg-pink-50 text-pink-600' : color === 'indigo' ? 'bg-indigo-50 text-indigo-600' : 'bg-amber-50 text-amber-600'}`}>
-                  <Icon className="w-7 h-7" aria-hidden="true" />
+              <div key={g.id} className={`card card-hover p-3 sm:p-6 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 border min-h-0 sm:min-h-44 ${color === 'pink' ? 'border-pink-100' : color === 'indigo' ? 'border-indigo-100' : 'border-amber-100'}`}>
+                <div className={`w-9 h-9 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 ${color === 'pink' ? 'bg-pink-50 text-pink-600' : color === 'indigo' ? 'bg-indigo-50 text-indigo-600' : 'bg-amber-50 text-amber-600'}`}>
+                  <Icon className="w-4 h-4 sm:w-7 sm:h-7" aria-hidden="true" />
                 </div>
-                <div className="space-y-1">
-                  <span className={`block text-xs font-bold uppercase tracking-wider ${color === 'pink' ? 'text-pink-600' : color === 'indigo' ? 'text-indigo-600' : 'text-amber-600'}`}>
-                    {language === 'am' ? `የክፍል ምድብ ${g.name}` : `Class Group ${g.name}`}
+                <div className="space-y-0.5 sm:space-y-1">
+                  <span className={`block text-[9px] sm:text-xs font-bold uppercase tracking-wide sm:tracking-wider ${color === 'pink' ? 'text-pink-600' : color === 'indigo' ? 'text-indigo-600' : 'text-amber-600'}`}>
+                    {language === 'am' ? `ክፍል ${g.name}` : `Group ${g.name}`}
                   </span>
-                  <h3 className="text-lg font-black text-slate-900 leading-snug">
-                    {language === 'am' ? `${g.min}-${g.max} ዓመት` : `Ages ${g.min}-${g.max}`}
+                  <h3 className="text-xs sm:text-lg font-black text-slate-900 leading-tight sm:leading-snug">
+                    {language === 'am' ? `${g.min}-${g.max} ዓመት` : `${g.min}-${g.max} yrs`}
                   </h3>
-                  <p className="text-sm text-slate-500 font-medium">
-                    {countInGroup(g.id)} {language === 'am' ? 'የተመዘገቡ ተማሪዎች' : 'Registered Students'}
+                  <p className="text-[10px] sm:text-sm text-slate-500 font-medium">
+                    {countInGroup(g.id)} {language === 'am' ? 'ተማሪ' : 'students'}
                   </p>
                 </div>
               </div>
@@ -129,7 +129,7 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
         </div>
 
         {/* Filter Controls & Search */}
-        <div className="card p-6 space-y-4">
+        <div className="card p-4 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               {categories.map((cat) => {
@@ -163,7 +163,7 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
         </div>
 
         {/* Children Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
           {pagedChildren.map((child) => {
             const CategoryIcon = getCategoryIcon(classGroupOf(child.age)?.id);
             return (
@@ -184,43 +184,43 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
                     />
                     <div className="absolute inset-x-0 bottom-0 h-2 bg-gradient-to-t from-slate-950/40 to-transparent pointer-events-none" aria-hidden="true" />
 
-                    <div className="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/20 flex items-center gap-1.5">
-                      <CategoryIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-slate-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20 flex items-center gap-1 sm:gap-1.5">
+                      <CategoryIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                       <span>{getCategoryLabel(classGroupOf(child.age)?.id ?? '')}</span>
                     </div>
 
-                    <div className="absolute bottom-3 right-3 bg-pink-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-md uppercase tracking-wider">
+                    <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 bg-pink-600 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full shadow-md uppercase tracking-wide sm:tracking-wider">
                       {language === 'am' && child.gradeAm ? child.gradeAm : child.grade}
                     </div>
                   </div>
 
-                  <div className="p-6 space-y-4">
+                  <div className="p-3 sm:p-6 space-y-2.5 sm:space-y-4">
                     {/* Name & Age */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="text-xl font-black text-slate-900 tracking-tight truncate">{child.name}</h3>
-                        <p className="text-sm text-slate-500 font-semibold">
+                        <h3 className="text-sm sm:text-xl font-black text-slate-900 tracking-tight truncate">{child.name}</h3>
+                        <p className="text-[11px] sm:text-sm text-slate-500 font-semibold">
                           {t('children.age')} {child.age} {language === 'am' ? 'ዓመት' : 'years old'}
                         </p>
                       </div>
                     </div>
 
                     {/* Aspires To Be */}
-                    <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100/80 p-3.5 text-left">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
-                        <GraduationCap className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
-                        {language === 'am' ? 'የወደፊት ህልም' : 'Aspires To Be'}
+                    <div className="rounded-xl sm:rounded-2xl bg-indigo-50/70 border border-indigo-100/80 p-2.5 sm:p-3.5 text-left">
+                      <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider text-indigo-600 flex items-center gap-1 sm:gap-1.5">
+                        <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-500" aria-hidden="true" />
+                        {language === 'am' ? 'ህልም' : 'Aspires'}
                       </span>
-                      <p className="text-sm font-bold text-indigo-900 mt-1 leading-snug">{language === 'am' && child.dreamAm ? child.dreamAm : child.dream}</p>
+                      <p className="text-[11px] sm:text-sm font-bold text-indigo-900 mt-0.5 sm:mt-1 leading-snug line-clamp-2">{language === 'am' && child.dreamAm ? child.dreamAm : child.dream}</p>
                     </div>
 
                     </div>
                 </div>
 
-                <div className="p-6 pt-0 border-t border-slate-100 mt-4 flex justify-end">
+                <div className="p-3 pt-0 sm:p-6 sm:pt-0 border-t border-slate-100 mt-2 sm:mt-4 flex justify-end">
                   <button
                     onClick={() => setSelectedChild(child)}
-                    className="btn btn-sm min-h-11 btn-secondary rounded-xl"
+                    className="btn btn-sm min-h-11 btn-secondary rounded-xl text-[11px] sm:text-sm px-2 sm:px-3"
                   >
                     <BookOpen className="w-4 h-4" aria-hidden="true" /> {t('children.btn.view_story')}
                   </button>
@@ -293,7 +293,7 @@ export default function OurChildrenPage({ childrenList }: OurChildrenPageProps) 
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 pr-12">
                   <img
                     src={getAvatarUrl(selectedChild)}
                     alt={selectedChild.name}
