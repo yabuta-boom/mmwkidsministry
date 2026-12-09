@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { sundaySchoolHeroImg, ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, christianSchoolImg, ethiopiaKidsClass, africaKidsSchool, childrenLearningClass, kidsReading, schoolKidsSmiling, childrenJoy, notebookWriting, africanChildren } from '../data';
 import { Heart, School, Coins, Target } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
+import { useIsDesktop } from '../hooks/useIsDesktop';
 import { MemoryPhotoItem, getMemories, subscribe } from '../memoryStore';
 
 interface HeroProps {
@@ -27,6 +28,7 @@ export default function Hero({
   onNavigateToTrust,
 }: HeroProps) {
   const { t, language } = useLanguage();
+  const isDesktop = useIsDesktop();
   const [currentSlide, setCurrentSlide] = useState(0);
 
   // The billboard shows OUR Memory Hub photos directly (admin-uploaded memories).
@@ -77,13 +79,14 @@ export default function Hero({
     }
   }, [billboardPhotos.length]);
 
-  // Auto recycle every 4 seconds
+  // Auto recycle every 4 seconds (desktop only — phones get a text-first hero)
   useEffect(() => {
+    if (!isDesktop) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % billboardPhotos.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, [billboardPhotos.length]);
+  }, [billboardPhotos.length, isDesktop]);
 
   const pillarButtons = [
     { num: '01', onClick: onNavigateToChildren, icon: Heart, color: 'pink', label: t('cause1.title') },
@@ -174,7 +177,8 @@ export default function Hero({
             </div>
           </motion.div>
 
-          {/* Hero Digital Billboard Visual Block */}
+          {/* Hero Digital Billboard Visual Block (desktop only - phones get a clean text-first hero) */}
+          {isDesktop && (
           <motion.div
             className="lg:col-span-5 relative order-1 lg:order-2"
             initial={{ opacity: 0, scale: 0.95 }}
@@ -244,6 +248,7 @@ export default function Hero({
               </span>
             </div>
           </motion.div>
+          )}
 
         </div>
 
