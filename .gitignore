@@ -9,3 +9,5 @@ coverage/
 
 # Server-side secrets (stored outside public_html on the server)
 server/private/config.php
+server/private/.env
+!server/private/.env.example

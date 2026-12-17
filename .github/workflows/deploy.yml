@@ -73,11 +73,14 @@ jobs:
           rsync -az -e ssh --exclude=index.html dist/ mmw-deploy:public_html/
           rsync -az -e ssh dist/index.html mmw-deploy:public_html/index.html
           rsync -az --delete -e ssh server/api/ mmw-deploy:public_html/api/
-          rsync -az -e ssh server/private/bootstrap.php server/private/mailer.php mmw-deploy:.mmw/
+          rsync -az -e ssh --exclude='.env' --exclude='config.php' --exclude='messages/' server/private/ mmw-deploy:.mmw/
 
       - name: Fix permissions
         run: |
           ssh mmw-deploy 'chmod 755 "$HOME/public_html" "$HOME/public_html/assets" "$HOME/public_html/api" "$HOME/public_html/api/admin"; find "$HOME/public_html/api" -type f -name "*.php" -exec chmod 644 {} +; chmod 644 "$HOME/public_html/index.html" "$HOME/.mmw/bootstrap.php" "$HOME/.mmw/mailer.php"; [ -f "$HOME/.mmw/config.php" ] && chmod 600 "$HOME/.mmw/config.php"; mkdir -p "$HOME/.mmw/messages"; chmod 700 "$HOME/.mmw/messages"; if [ -f "$HOME/.mmw/messages/contact-log.jsonl" ]; then chmod 600 "$HOME/.mmw/messages/contact-log.jsonl"; fi'
+
+      - name: Run database migrations
+        run: ssh mmw-deploy 'php "$HOME/.mmw/migrate.php"'
 
       - name: Ensure SPA routing
         run: ssh mmw-deploy 'bash -s' < server/ensure-htaccess.sh

@@ -39,6 +39,36 @@ if ($subject === '') {
 
 $config = mmw_config();
 $to = (string)($config['contact_to'] ?? ($config['admin_email'] ?? 'admin@mmwnextgen.com'));
+$ipAddress = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+$userAgent = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+
+// Persist the submission first so a mail outage never loses the message.
+$pdo = null;
+$messageId = 0;
+$stored = false;
+try {
+    $pdo = mmw_db();
+    $stmt = $pdo->prepare(
+        'INSERT INTO contact_messages
+            (name, email, phone, subject, message, ip_address, user_agent, status)
+         VALUES
+            (:name, :email, :phone, :subject, :message, :ip_address, :user_agent, :status)'
+    );
+    $stmt->execute([
+        ':name' => $name,
+        ':email' => $email,
+        ':phone' => $phone,
+        ':subject' => $subject,
+        ':message' => $message,
+        ':ip_address' => $ipAddress,
+        ':user_agent' => $userAgent,
+        ':status' => 'new',
+    ]);
+    $messageId = (int)$pdo->lastInsertId();
+    $stored = $messageId > 0;
+} catch (Throwable $e) {
+    error_log('MMW contact database insert failed: ' . $e->getMessage());
+}
 
 // Keep a server-side backup copy outside the webroot.
 $messageDir = dirname(__DIR__, 2) . '/.mmw/messages';
@@ -47,7 +77,8 @@ if (!is_dir($messageDir)) {
 }
 $logEntry = [
     'received_at' => gmdate('c'),
-    'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+    'database_id' => $messageId > 0 ? $messageId : null,
+    'ip' => $ipAddress,
     'name' => $name,
     'email' => $email,
     'phone' => $phone,
@@ -69,18 +100,42 @@ $mailBody = implode("\n", [
     'Phone: ' . ($phone !== '' ? $phone : '(not provided)'),
     'Subject: ' . $subject,
     'Received: ' . gmdate('Y-m-d H:i:s') . ' UTC',
+    'Database message ID: ' . ($messageId > 0 ? (string)$messageId : '(not stored)'),
     '',
     'Message:',
     $message,
 ]);
 
 [$sent, $smtpError] = mmw_smtp_send($config, $to, $mailSubject, $mailBody, $email);
+
+if ($pdo !== null && $messageId > 0) {
+    try {
+        $update = $pdo->prepare(
+            'UPDATE contact_messages SET email_sent = :email_sent, email_error = :email_error WHERE id = :id'
+        );
+        $update->execute([
+            ':email_sent' => $sent ? 1 : 0,
+            ':email_error' => $sent ? null : substr($smtpError, 0, 500),
+            ':id' => $messageId,
+        ]);
+    } catch (Throwable $e) {
+        error_log('MMW contact email status update failed: ' . $e->getMessage());
+    }
+}
+
 if (!$sent) {
     error_log('MMW contact mail failed: ' . $smtpError);
+}
+
+if (!$stored && !$sent) {
     mmw_json_response(500, [
         'ok' => false,
-        'error' => 'Unable to send your message right now. Please try again or email admin@mmwnextgen.com directly.',
+        'error' => 'Unable to save or send your message right now. Please try again or email ' . $to . ' directly.',
     ]);
 }
 
-mmw_json_response(200, ['ok' => true]);
+mmw_json_response(200, [
+    'ok' => true,
+    'stored' => $stored,
+    'email_sent' => $sent,
+]);

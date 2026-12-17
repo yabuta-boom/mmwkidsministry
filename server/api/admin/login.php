@@ -33,4 +33,10 @@ $_SESSION['mmw_admin_authenticated'] = true;
 $_SESSION['mmw_admin_email'] = $adminEmail;
 $_SESSION['mmw_admin_last_seen'] = time();
 
+try {
+    mmw_sync_admin_user($config, $_SERVER['REMOTE_ADDR'] ?? null);
+} catch (Throwable $e) {
+    error_log('MMW admin database sync failed: ' . $e->getMessage());
+}
+
 mmw_json_response(200, ['ok' => true, 'email' => $adminEmail]);

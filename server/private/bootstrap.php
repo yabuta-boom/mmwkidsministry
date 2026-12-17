@@ -3,16 +3,38 @@ declare(strict_types=1);
 
 /**
  * Shared backend bootstrap for MMW NextGen.
- * Loaded by public API endpoints; secrets live in config.php outside public_html.
+ * Loaded by public API endpoints; secrets live in .env outside public_html.
  */
+
+require_once __DIR__ . '/env.php';
+require_once __DIR__ . '/db.php';
 
 function mmw_config(): array
 {
     static $config = null;
     if ($config === null) {
-        $path = __DIR__ . '/config.php';
-        $loaded = is_file($path) ? require $path : [];
-        $config = is_array($loaded) ? $loaded : [];
+        $adminEmail = strtolower(trim((string)mmw_env('ADMIN_EMAIL', 'admin@mmwnextgen.com')));
+        $smtpUsername = (string)mmw_env('SMTP_USERNAME', $adminEmail);
+
+        $config = [
+            'admin_email' => $adminEmail,
+            'admin_password_hash' => (string)mmw_env('ADMIN_PASSWORD_HASH', ''),
+            'admin_name' => (string)mmw_env('ADMIN_NAME', 'MMW Administrator'),
+            'admin_session_timeout' => (int)mmw_env('ADMIN_SESSION_TIMEOUT', '7200'),
+            'session_name' => (string)mmw_env('SESSION_NAME', 'mmw_admin_session'),
+
+            'smtp_host' => (string)mmw_env('SMTP_HOST', '127.0.0.1'),
+            'smtp_port' => (int)mmw_env('SMTP_PORT', '587'),
+            'smtp_secure' => (string)mmw_env('SMTP_SECURE', 'tls'),
+            'smtp_username' => $smtpUsername,
+            'smtp_password' => (string)mmw_env('SMTP_PASSWORD', ''),
+            'smtp_timeout' => (int)mmw_env('SMTP_TIMEOUT', '15'),
+            'from_email' => (string)mmw_env('CONTACT_FROM', $smtpUsername),
+            'from_name' => (string)mmw_env('CONTACT_FROM_NAME', 'MMW NextGen Website'),
+            'helo_host' => (string)mmw_env('HELO_HOST', 'mmwnextgen.com'),
+
+            'contact_to' => (string)mmw_env('CONTACT_TO', $adminEmail),
+        ];
     }
     return $config;
 }
