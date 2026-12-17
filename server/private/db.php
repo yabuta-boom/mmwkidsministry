@@ -54,7 +54,7 @@ function mmw_sync_admin_user(array $config, ?string $loginIp = null): void
                name = VALUES(name),
                is_active = 1,
                last_login_at = NOW(),
-               last_login_ip = VALUES(login_ip)'
+               last_login_ip = VALUES(last_login_ip)'
         );
         $stmt->execute([
             ':email' => $email,
