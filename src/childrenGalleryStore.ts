@@ -233,6 +233,23 @@ export function getChildrenMemories(): ChildrenMemoryPhoto[] {
   return cache;
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEKLY_ROTATION_START = Date.UTC(2026, 11, 14);
+
+export function orderChildrenMemoriesForDisplay(
+  list: ChildrenMemoryPhoto[],
+  now: Date = new Date()
+): ChildrenMemoryPhoto[] {
+  const uploadOrder = list.slice().reverse();
+  const pinned = uploadOrder.filter((item) => item.pinned);
+  const unpinned = uploadOrder.filter((item) => !item.pinned);
+  if (unpinned.length < 2) return [...pinned, ...unpinned];
+  const week = Math.floor((now.getTime() - WEEKLY_ROTATION_START) / WEEK_MS);
+  const shift = ((week % unpinned.length) + unpinned.length) % unpinned.length;
+  if (shift === 0) return [...pinned, ...unpinned];
+  return [...pinned, ...unpinned.slice(shift), ...unpinned.slice(0, shift)];
+}
+
 export function getChildrenMemoryEvents(): string[] {
   const events = Array.from(new Set(cache.map((item) => item.event).filter(Boolean)));
   return events.sort((a, b) => a.localeCompare(b));

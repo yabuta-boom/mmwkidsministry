@@ -6,6 +6,7 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
   ChildrenMemoryPhoto,
   getChildrenMemories,
+  orderChildrenMemoriesForDisplay,
   subscribeChildrenMemories,
 } from '../childrenGalleryStore';
 
@@ -57,9 +58,7 @@ export default function OurChildrenPage() {
         (m.event || '').toLowerCase().includes(searchLower);
       return matchesFilter && matchesSearch;
     });
-    const pinned = list.filter((m) => m.pinned);
-    const rest = list.filter((m) => !m.pinned);
-    return [...pinned, ...rest];
+    return orderChildrenMemoriesForDisplay(list);
   }, [memories, selectedEvent, searchTerm]);
 
   useEffect(() => {

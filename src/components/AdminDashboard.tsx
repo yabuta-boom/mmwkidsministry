@@ -16,6 +16,7 @@ import {
   subscribeChildrenMemories,
   toggleChildrenMemoryPin,
   renameChildrenMemoryEvent,
+  orderChildrenMemoriesForDisplay,
 } from '../childrenGalleryStore';
 import {
   ShieldCheck, Settings, Users,
@@ -1177,6 +1178,8 @@ export default function AdminDashboard({
         showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
         return;
       }
+      const extraImages = images.slice(1);
+      const stamp = Date.now();
       if (existing) {
         updateChildrenMemory({
           ...existing,
@@ -1187,8 +1190,24 @@ export default function AdminDashboard({
           image,
           video,
         });
+        extraImages.forEach((extraImage, index) => {
+          addChildrenMemory({
+            id: `child-mem-${stamp}-extra-${index}`,
+            title: `${title} ${index + 2}`,
+            description,
+            event,
+            date,
+            image: extraImage,
+          });
+        });
       }
-      showFeedback(am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory updated!');
+      showFeedback(
+        extraImages.length > 0
+          ? (am
+            ? `መረጃው ተስተካክሏል፤ ${extraImages.length} ተጨማሪ ትዝታ${extraImages.length === 1 ? '' : 'ዎች'} ተጨምረዋል!`
+            : `Memory updated and ${extraImages.length} new ${extraImages.length === 1 ? 'memory' : 'memories'} added!`)
+          : (am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory updated!')
+      );
     } else {
       if (!images.length && !video) {
         showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
@@ -1280,12 +1299,11 @@ export default function AdminDashboard({
     e.target.value = '';
     if (!files.length) return;
 
-    const selected = editingChildMemoryId ? [files[0]] : files;
     setChildMemImageUploading(true);
     const stamp = Date.now();
     const nextItems: ChildMemoryImageDraft[] = [];
-    for (let index = 0; index < selected.length; index += 1) {
-      const image = await readImageAsDataUrl(selected[index], 1400, 0.82);
+    for (let index = 0; index < files.length; index += 1) {
+      const image = await readImageAsDataUrl(files[index], 1400, 0.82);
       if (!image) continue;
       nextItems.push({
         id: `draft-${stamp}-${index}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1297,11 +1315,7 @@ export default function AdminDashboard({
       showFeedback(am ? 'ፎቶዎቹን ማንበብ አልተቻለም።' : 'Could not read those photos. Please try again.');
       return;
     }
-    if (editingChildMemoryId) {
-      setNewChildMemImages(nextItems.slice(0, 1));
-    } else {
-      setNewChildMemImages((prev) => [...prev, ...nextItems]);
-    }
+    setNewChildMemImages((prev) => [...prev, ...nextItems]);
     showFeedback(
       am
         ? `${nextItems.length} ፎቶ${nextItems.length === 1 ? '' : 'ዎች'} ተዘጋጅቷል።`
@@ -1309,16 +1323,18 @@ export default function AdminDashboard({
     );
   };
 
-  const filteredChildMemories = childMemories.filter((m) => {
-    const term = (childMemorySearch || '').toLowerCase();
-    if (!term) return true;
-    return (
-      (m.title || '').toLowerCase().includes(term) ||
-      (m.description || '').toLowerCase().includes(term) ||
-      (m.date || '').toLowerCase().includes(term) ||
-      (m.event || '').toLowerCase().includes(term)
-    );
-  });
+  const filteredChildMemories = orderChildrenMemoriesForDisplay(
+    childMemories.filter((m) => {
+      const term = (childMemorySearch || '').toLowerCase();
+      if (!term) return true;
+      return (
+        (m.title || '').toLowerCase().includes(term) ||
+        (m.description || '').toLowerCase().includes(term) ||
+        (m.date || '').toLowerCase().includes(term) ||
+        (m.event || '').toLowerCase().includes(term)
+      );
+    })
+  );
 
   const filteredDonations = (donations || []).filter(d => {
     if (!d) return false;
@@ -2088,11 +2104,15 @@ export default function AdminDashboard({
                             placeholder={am ? 'ለምሳሌ፡ የእሁድ የመዝሙር ጊዜ' : 'e.g. Sunday Choir Time'}
                             className="input"
                           />
-                          {!editingChildMemoryId && newChildMemImages.length > 1 && (
+                          {newChildMemImages.length > 1 && (
                             <p className="text-[11px] text-pink-700 font-medium mt-1">
-                              {am
-                                ? 'እያንዳንዱ ፎቶ የተለየ ትዝታ ሆኖ ይቀመጣል፤ ርዕሶቹ ከ1 እስከ ቁጥሩ ይቀጥላሉ።'
-                                : `Each photo becomes its own memory with numbered titles (“${newChildMemTitle.trim() || 'Title'} 1”, “${newChildMemTitle.trim() || 'Title'} 2”, …).`}
+                              {editingChildMemoryId
+                                ? (am
+                                  ? `የሚስተካከለው ትዝታ ርዕሱን ይይዛል፤ ተጨማሪ ፎቶዎች እንደ «${newChildMemTitle.trim() || 'ርዕስ'} 2»፣ «${newChildMemTitle.trim() || 'ርዕስ'} 3» ይቀመጣሉ።`
+                                  : `The edited memory keeps its title; extra photos are saved as “${newChildMemTitle.trim() || 'Title'} 2”, “${newChildMemTitle.trim() || 'Title'} 3”, …`)
+                                : (am
+                                  ? 'እያንዳንዱ ፎቶ የተለየ ትዝታ ሆኖ ይቀመጣል፤ ርዕሶቹ ከ1 እስከ ቁጥሩ ይቀጥላሉ።'
+                                  : `Each photo becomes its own memory with numbered titles (“${newChildMemTitle.trim() || 'Title'} 1”, “${newChildMemTitle.trim() || 'Title'} 2”, …).`)}
                             </p>
                           )}
                         </div>
@@ -2150,7 +2170,7 @@ export default function AdminDashboard({
                           <span className="label flex items-center gap-1.5 !mb-0">
                             <Camera className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" />
                             {editingChildMemoryId
-                              ? (am ? 'ፎቶውን በሌላ ተካ' : 'Replace Photo')
+                              ? (am ? 'የትዝታ ፎቶዎች (ተጨማሪ ይጨምሩ ወይም ይቀይሩ)' : 'Memory Photos (add more or replace)')
                               : (am ? 'የትዝታ ፎቶዎች (ብዙ መምረጥ ይችላሉ)' : 'Memory Photos (choose one or many)')}
                           </span>
                           {newChildMemImages.length > 0 && (
@@ -2202,21 +2222,19 @@ export default function AdminDashboard({
                             <Camera className="w-4 h-4" aria-hidden="true" />
                             {childMemImageUploading
                               ? (am ? 'ፎቶዎችን በማንበብ ላይ...' : 'Reading photos...')
-                              : editingChildMemoryId
-                                ? (am ? 'ሌላ ፎቶ ምረጥ' : 'Choose Different Photo')
-                                : newChildMemImages.length > 0
-                                  ? (am ? 'ተጨማሪ ፎቶዎችን ምረጥ' : 'Add More Photos')
-                                  : (am ? 'ፎቶዎችን ምረጥ' : 'Choose Photos')}
+                              : newChildMemImages.length > 0
+                                ? (am ? 'ተጨማሪ ፎቶዎችን ምረጥ' : 'Add More Photos')
+                                : (am ? 'ፎቶዎችን ምረጥ' : 'Choose Photos')}
                             <input
                               type="file"
                               accept="image/*"
-                              multiple={!editingChildMemoryId}
+                              multiple
                               className="hidden"
                               onChange={handleChildMemoryPhotoUpload}
                               disabled={childMemImageUploading}
                             />
                           </label>
-                          {!editingChildMemoryId && newChildMemImages.length > 0 && (
+                          {newChildMemImages.length > 0 && (
                             <button
                               type="button"
                               onClick={() => {
@@ -2233,8 +2251,8 @@ export default function AdminDashboard({
                         <p className="text-[11px] text-slate-500 font-medium">
                           {editingChildMemoryId
                             ? (am
-                              ? 'የተመረጠው ፎቶ በ4:3 ቅርጽ ይቀረጻል። «አስተካክል» በመጫን ይስተካክሉ።'
-                              : 'The replacement photo is framed 4:3 like the Our Memories card. Press “Adjust” to zoom and reposition.')
+                              ? 'እንደ አዲስ ማስገባት ሁሉ ተጨማሪ ፎቶዎችን መምረጥ ይችላሉ። እያንዳንዱ ተጨማሪ ፎቶ ከላይ ባሉት መረጃዎች ጋር አዲስ ትዝታ ሆኖ ይቀመጣል፤ መጀመሪያውን ፎቶ ለመተካት በX ምልክቱ ያስወግዱት። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
+                              : 'You can add more photos while editing, just like a new upload. Each extra photo becomes its own new memory with the details above; remove the existing photo with X to replace it. Press “Adjust” to frame any photo in 4:3.')
                             : (am
                               ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ማንኛውንም ፎቶ ለማስወገድ በX ምልክቱ ይጫኑ፤ «አስተካክል» በመጫን ቅርጹን ያስተካክሉ። እያንዳንዱ ፎቶ ከላይ ካሉት መረጃዎች ጋር የተለየ ትዝታ ሆኖ ይቀመጣል።'
                               : 'Select several photos at once. Tap the X on any photo to remove it, or “Adjust” to frame it in 4:3. Each photo is saved as its own memory with the event, date, and description above.')}
