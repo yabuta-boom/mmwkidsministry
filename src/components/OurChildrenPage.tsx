@@ -80,11 +80,11 @@ export default function OurChildrenPage() {
         {/* Event Filter & Search */}
         <div className="card p-4 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 onClick={() => setSelectedEvent('all')}
                 aria-pressed={selectedEvent === 'all'}
-                className={`btn btn-sm min-h-11 rounded-xl ${selectedEvent === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                className={`btn btn-sm min-h-11 rounded-full shrink-0 whitespace-nowrap ${selectedEvent === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 {allLabel}
               </button>
@@ -93,7 +93,7 @@ export default function OurChildrenPage() {
                   key={eventName}
                   onClick={() => setSelectedEvent(eventName)}
                   aria-pressed={selectedEvent === eventName}
-                  className={`btn btn-sm min-h-11 rounded-xl ${selectedEvent === eventName ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`btn btn-sm min-h-11 rounded-full shrink-0 whitespace-nowrap ${selectedEvent === eventName ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
                   {eventName}
                 </button>
@@ -118,6 +118,7 @@ export default function OurChildrenPage() {
         {filtered.length > 0 ? (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
+
               <AnimatePresence>
                 {paged.map((photo) => (
                   <motion.button

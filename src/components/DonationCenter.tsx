@@ -198,22 +198,24 @@ export default function DonationCenter({
             {/* Step 1: Designation */}
             <div className="space-y-4">
               <span className={stepLabel}>1. {language === 'am' ? 'ምድብ' : 'Category'}</span>
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 {goals.map(({ id, icon: Icon, activeClass, label }) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setSelectedGoal(id)}
                     aria-pressed={selectedGoal === id}
-                    className={`p-2.5 sm:p-5 rounded-xl border font-semibold flex flex-col items-center justify-center gap-1.5 sm:gap-2.5 transition-all min-h-[74px] sm:min-h-[88px] ${
+                    className={`px-4 py-3 sm:p-5 rounded-xl border font-semibold flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-3 sm:gap-2.5 transition-all min-h-[56px] sm:min-h-[88px] ${
                       selectedGoal === id ? activeClass + ' shadow-sm' : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
                     }`}
                   >
-                    <Icon
-                      className={`w-5 h-5 sm:w-6 sm:h-6 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
-                      aria-hidden="true"
-                    />
-                    <span className="text-[11px] sm:text-sm font-bold text-slate-900 text-center leading-tight sm:leading-snug">{label}</span>
+                    <span className={`w-9 h-9 sm:w-auto sm:h-auto rounded-xl sm:rounded-none flex items-center justify-center shrink-0 ${selectedGoal === id ? 'bg-white/70 sm:bg-transparent' : 'bg-slate-100 sm:bg-transparent'}`}>
+                      <Icon
+                        className={`w-5 h-5 sm:w-6 sm:h-6 ${id === 'children' ? 'text-pink-500 fill-pink-500' : id === 'school_build' ? 'text-indigo-600' : 'text-amber-600'}`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="text-sm font-bold text-slate-900 text-left sm:text-center leading-snug">{label}</span>
                   </button>
                 ))}
               </div>
@@ -315,7 +317,7 @@ export default function DonationCenter({
             <div className="space-y-4">
               <span className={stepLabel}>3. {language === 'am' ? 'የባንክ ዝውውር' : 'Bank transfer'}</span>
 
-              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
                 {MINISTRY_ACCOUNTS.map((acc) => {
                   const Icon = acc.icon;
                   const active = selectedAccount === acc.id;
@@ -325,11 +327,13 @@ export default function DonationCenter({
                       type="button"
                       onClick={() => setSelectedAccount(acc.id)}
                       aria-pressed={active}
-                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-2 ${
+                      className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 sm:flex-col sm:gap-2 ${
                         active ? 'border-indigo-500 bg-indigo-50/40 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
                       }`}
                     >
-                      <Icon className={`w-5 h-5 ${active ? 'text-indigo-600' : 'text-slate-400'}`} aria-hidden="true" />
+                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${active ? 'bg-indigo-100 text-indigo-600' : 'bg-slate-100 text-slate-400'}`}>
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </span>
                       <div>
                         <p className="text-sm font-bold text-slate-800 leading-tight">{acc.label}</p>
                         <p className="text-xs text-slate-400 font-medium mt-0.5">{language === 'am' ? acc.amNote : acc.note}</p>

@@ -414,7 +414,8 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                   : (am ? 'አባል ይሁኑ' : 'Become a Member')}
               </h3>
               <p className="text-xs text-slate-500 font-medium">
-                {am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry'}
+                <span className="sm:hidden">{am ? 'የልጆችና የጉርምስና አገልግሎት' : 'Kids and Teen Ministry'}</span>
+                <span className="hidden sm:inline">{am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry'}</span>
               </p>
             </div>
           </div>

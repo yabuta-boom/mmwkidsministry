@@ -297,7 +297,7 @@ export default function ContactPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="btn btn-lg btn-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="btn btn-lg btn-primary w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {submitting ? (
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

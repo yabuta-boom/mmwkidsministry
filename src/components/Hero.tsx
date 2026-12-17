@@ -79,14 +79,14 @@ export default function Hero({
     }
   }, [billboardPhotos.length]);
 
-  // Auto recycle every 4 seconds (desktop only — phones get a text-first hero)
+  // Auto recycle every 4 seconds on every screen size.
   useEffect(() => {
-    if (!isDesktop) return;
+    if (billboardPhotos.length < 2) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % billboardPhotos.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, [billboardPhotos.length, isDesktop]);
+  }, [billboardPhotos.length]);
 
   const pillarButtons = [
     { num: '01', onClick: onNavigateToChildren, icon: Heart, color: 'pink', label: t('cause1.title') },
@@ -97,10 +97,11 @@ export default function Hero({
   return (
     <section className="relative bg-gradient-to-b from-slate-50 to-white overflow-hidden border-b border-slate-200/60" id="home">
       {/* Decorative gradients */}
+      <div className="sm:hidden absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-indigo-100/60 via-white to-transparent pointer-events-none" aria-hidden="true" />
       <div className="hidden sm:block absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-100/40 rounded-full blur-3xl pointer-events-none -mr-40 -mt-40" aria-hidden="true" />
       <div className="hidden sm:block absolute bottom-0 left-0 w-[400px] h-[400px] bg-amber-100/30 rounded-full blur-3xl pointer-events-none -ml-40 -mb-40" aria-hidden="true" />
 
-      <div className="container-app pt-4 sm:pt-10 pb-10 sm:pb-20">
+      <div className="container-app relative z-10 pt-4 sm:pt-10 pb-10 sm:pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-14 items-center">
 
           {/* Text Content */}
@@ -123,6 +124,37 @@ export default function Hero({
             <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
               {t('hero.subtitle')}
             </p>
+
+            {/* Mobile billboard — gives phones a warm photo moment without changing desktop */}
+            {!isDesktop && billboardPhotos.length > 0 && (
+              <div className="relative mx-auto w-full max-w-md rounded-3xl overflow-hidden border-2 border-slate-900 shadow-xl bg-slate-950 aspect-[16/10]">
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={`mobile-${currentSlide}`}
+                    src={billboardPhotos[currentSlide].url}
+                    alt={billboardPhotos[currentSlide].caption}
+                    initial={{ opacity: 0, scale: 1.05 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
+                    className="w-full h-full object-cover absolute inset-0"
+                    referrerPolicy="no-referrer"
+                  />
+                </AnimatePresence>
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/10 to-transparent pointer-events-none" aria-hidden="true" />
+                <div className="absolute top-3 right-3 bg-slate-950/70 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/20 tabular-nums">
+                  {currentSlide + 1} / {billboardPhotos.length}
+                </div>
+                <div className="absolute bottom-3 left-3 right-3 text-left space-y-1.5">
+                  <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-500/85 text-white text-[9px] font-extrabold uppercase tracking-widest">
+                    {billboardPhotos[currentSlide].category}
+                  </span>
+                  <p className="text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow">
+                    {billboardPhotos[currentSlide].caption}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Quick 3 Pillar Category Selector Buttons */}
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
