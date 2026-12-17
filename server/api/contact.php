@@ -66,6 +66,8 @@ try {
     ]);
     $messageId = (int)$pdo->lastInsertId();
     $stored = $messageId > 0;
+    // Remove contact messages older than one month on each new submission.
+    mmw_prune_contact_messages();
 } catch (Throwable $e) {
     error_log('MMW contact database insert failed: ' . $e->getMessage());
 }

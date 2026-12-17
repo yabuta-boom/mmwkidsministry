@@ -22,6 +22,7 @@ export interface ChildrenMemoryPhoto {
   event: string;
   date: string;
   image: string;
+  video?: string;
   pinned?: boolean;
 }
 
@@ -132,6 +133,64 @@ export const INITIAL_CHILDREN_GALLERY: ChildrenMemoryPhoto[] = [
     event: 'Kingdom Academy',
     date: 'May 2026',
     image: christianSchoolImg,
+  },
+  {
+    id: 'cm-14',
+    title: 'Story Time in Bible Class',
+    description: 'Children gathered around illustrated Bible stories during Sunday school reading time.',
+    event: 'Bible Class',
+    date: 'June 2026',
+    image: kidsReading,
+    pinned: true,
+  },
+  {
+    id: 'cm-15',
+    title: 'Learning Together in Class',
+    description: 'Students helping one another through their lessons with volunteer teachers.',
+    event: 'Bible Class',
+    date: 'June 2026',
+    image: childrenLearningClass,
+    pinned: true,
+  },
+  {
+    id: 'cm-16',
+    title: 'Walking Together in Faith',
+    description: 'Friends walking to the Sunday school compound with joy and expectation.',
+    event: 'Outreach',
+    date: 'July 2026',
+    image: africaKidsSchool,
+  },
+  {
+    id: 'cm-17',
+    title: 'Friendship & Joy',
+    description: 'Laughter and friendship filling the children’s ministry campus.',
+    event: 'Sunday Gathering',
+    date: 'July 2026',
+    image: childrenJoy,
+  },
+  {
+    id: 'cm-18',
+    title: 'Big Family Smiles',
+    description: 'Teachers and students celebrating another blessed Sunday together.',
+    event: 'Sunday Gathering',
+    date: 'July 2026',
+    image: schoolKidsSmiling,
+  },
+  {
+    id: 'cm-19',
+    title: 'New Notebooks, New Hope',
+    description: 'Fresh notebooks ready for a new term of learning and growth.',
+    event: 'School Supplies',
+    date: 'July 2026',
+    image: notebookWriting,
+  },
+  {
+    id: 'cm-20',
+    title: 'Our Growing Family',
+    description: 'The children’s ministry family standing together in faith and love.',
+    event: 'Choir & Worship',
+    date: 'July 2026',
+    image: africanChildren,
   },
 ];
 

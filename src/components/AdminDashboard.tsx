@@ -25,10 +25,31 @@ import {
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
   Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame,
   Wallet, ReceiptText, MinusCircle,
-  Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock
+  Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock,
+  CalendarDays, TrendingUp
 } from 'lucide-react';
+import {
+  ETHIOPIAN_MONTHS,
+  dateToJdn,
+  dateToEthiopian,
+  ethiopianAndGregorianDateLabel,
+  ethiopianMonthKey,
+  formatEthiopianDate,
+  formatGregorianShort,
+  getEthiopianMonthInfo,
+  jdnToEthiopian,
+} from '../ethiopianCalendar';
 import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, 
 christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
+import { readImageAsDataUrl, readVideoAsDataUrl, captureVideoPoster } from '../imageUpload';
+
+interface BulkChildMemoryItem {
+  id: string;
+  fileName: string;
+  image: string;
+  title: string;
+  event: string;
+}
 interface AdminDashboardProps {
   isOpen: boolean;
   onClose: () => void;
@@ -74,6 +95,11 @@ function inboxDateLabel(value: string): string {
   const iso = String(value || '').includes('T') ? String(value) : String(value || '').replace(' ', 'T');
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? String(value || '') : date.toLocaleString();
+}
+
+function usdLabel(amount: number): string {
+  const value = Math.abs(Number(amount) || 0).toLocaleString();
+  return `${amount < 0 ? '-' : ''}$${value} USD`;
 }
 
 
@@ -288,8 +314,12 @@ export default function AdminDashboard({
   const am = language === 'am';
 
   // Active Tab
-  type TabType = 'overview' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'inbox' | 'settings';
+  type TabType = 'overview' | 'finance' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'inbox' | 'settings';
   const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [financeYear, setFinanceYear] = useState<number>(() => {
+    const today = dateToEthiopian(new Date());
+    return today ? today.year : new Date().getFullYear();
+  });
 
   // Inbox state
   const [inboxSection, setInboxSection] = useState<'messages' | 'activity'>('messages');
@@ -386,6 +416,12 @@ export default function AdminDashboard({
   const [newChildMemDate, setNewChildMemDate] = useState('Current Term');
   const [newChildMemDesc, setNewChildMemDesc] = useState('');
   const [newChildMemImage, setNewChildMemImage] = useState('');
+  const [newChildMemVideo, setNewChildMemVideo] = useState('');
+  const [bulkChildMemEvent, setBulkChildMemEvent] = useState('');
+  const [bulkChildMemDate, setBulkChildMemDate] = useState('Current Term');
+  const [bulkChildMemDesc, setBulkChildMemDesc] = useState('');
+  const [bulkChildMemItems, setBulkChildMemItems] = useState<BulkChildMemoryItem[]>([]);
+  const [bulkChildMemUploading, setBulkChildMemUploading] = useState(false);
   const [childMemorySearch, setChildMemorySearch] = useState('');
 
   // Search terms
@@ -411,6 +447,85 @@ export default function AdminDashboard({
   if (!isOpen) return null;
 
   const totalExpenses = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+
+  /* Ethiopian-calendar monthly totals. Income counts verified screenshots only,
+     matching the public Total Raised rule. Expenses count every recorded expense. */
+  const todayJdn = dateToJdn(new Date());
+  const todayEth = todayJdn !== null ? jdnToEthiopian(todayJdn) : null;
+  const currentEthYear = todayEth?.year ?? financeYear;
+  const currentEthMonth = todayEth?.month ?? 1;
+  const currentMonthInfo = getEthiopianMonthInfo(currentEthYear, currentEthMonth);
+  const currentMonthKey = currentMonthInfo.key;
+  const daysLeftInMonth = todayJdn !== null
+    ? Math.max(0, currentMonthInfo.endJdn - todayJdn + 1)
+    : 0;
+
+  const verifiedProofs = paymentProofs.filter((p) => p.status === 'verified' && !!p.screenshot);
+  const approvedProofTotal = verifiedProofs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const monthlyIncome: Record<string, number> = {};
+  verifiedProofs.forEach((proof) => {
+    const key = ethiopianMonthKey(proof.timestamp);
+    if (!key) return;
+    monthlyIncome[key] = (monthlyIncome[key] || 0) + (Number(proof.amount) || 0);
+  });
+  const monthlyExpense: Record<string, number> = {};
+  expenses.forEach((expense) => {
+    const key = ethiopianMonthKey(expense.timestamp);
+    if (!key) return;
+    monthlyExpense[key] = (monthlyExpense[key] || 0) + (Number(expense.amount) || 0);
+  });
+
+  const currentMonthIncome = monthlyIncome[currentMonthKey] || 0;
+  const currentMonthExpenses = monthlyExpense[currentMonthKey] || 0;
+  const currentMonthBalance = currentMonthIncome - currentMonthExpenses;
+  const currentMonthProofs = verifiedProofs.filter((p) => ethiopianMonthKey(p.timestamp) === currentMonthKey);
+  const currentMonthExpenseItems = expenses.filter((e) => ethiopianMonthKey(e.timestamp) === currentMonthKey);
+
+  const totalForEthYear = (year: number) => {
+    let income = 0;
+    let expense = 0;
+    for (let month = 1; month <= 13; month++) {
+      const key = `${year}-${month}`;
+      income += monthlyIncome[key] || 0;
+      expense += monthlyExpense[key] || 0;
+    }
+    return { income, expense, balance: income - expense };
+  };
+  const currentYearTotals = totalForEthYear(currentEthYear);
+  const financeYearTotals = totalForEthYear(financeYear);
+
+  const financeMonthRows = ETHIOPIAN_MONTHS.map((monthNames, idx) => {
+    const month = idx + 1;
+    const info = getEthiopianMonthInfo(financeYear, month);
+    const income = monthlyIncome[info.key] || 0;
+    const expense = monthlyExpense[info.key] || 0;
+    let status: 'closed' | 'current' | 'upcoming' = 'upcoming';
+    if (financeYear < currentEthYear) status = 'closed';
+    else if (financeYear === currentEthYear) {
+      if (month < currentEthMonth) status = 'closed';
+      else if (month === currentEthMonth) status = 'current';
+    }
+    return {
+      ...info,
+      monthName: monthNames.en,
+      monthNameAm: monthNames.am,
+      income,
+      expense,
+      balance: income - expense,
+      status,
+    };
+  });
+  const closedFinanceMonths = financeMonthRows.filter((m) => m.status === 'closed');
+  const closedFinanceIncome = closedFinanceMonths.reduce((sum, m) => sum + m.income, 0);
+  const closedFinanceExpense = closedFinanceMonths.reduce((sum, m) => sum + m.expense, 0);
+
+  const financeYears = Array.from(new Set([
+    currentEthYear,
+    financeYear,
+    ...Object.keys(monthlyIncome).map((k) => Number(k.split('-')[0])),
+    ...Object.keys(monthlyExpense).map((k) => Number(k.split('-')[0])),
+  ])).filter((year) => Number.isFinite(year) && year > 0).sort((a, b) => b - a);
 
   const handleAddExpenseSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -713,7 +828,7 @@ export default function AdminDashboard({
         categoryLine: goalLabel(d.goal),
         bankLine: d.paymentMethod ? `Via ${d.paymentMethod}` : 'Via website',
         addressLine: d.isAnonymous ? 'Anonymous giver — address not shared' : 'No street address captured for this gift',
-        dateLine: new Date(d.timestamp).toLocaleString(),
+        dateLine: ethiopianAndGregorianDateLabel(d.timestamp),
         screenshot: matched.screenshot
       }
     });
@@ -737,7 +852,7 @@ export default function AdminDashboard({
         categoryLine: goalLabel(p.goal),
         bankLine: `Bank proof via ${p.channel}`,
         addressLine: 'Addis Ababa, Ethiopia (no street address captured)',
-        dateLine: new Date(p.timestamp).toLocaleString(),
+        dateLine: ethiopianAndGregorianDateLabel(p.timestamp),
         screenshot: p.screenshot
       }
     });
@@ -957,17 +1072,21 @@ export default function AdminDashboard({
     reader.readAsDataURL(file);
   };
 
-  const handleMemoryVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showFeedback(am ? 'እባክዎ ከ5 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 5 MB so it can be saved in the browser storage.');
+    const video = await readVideoAsDataUrl(file, 5 * 1024 * 1024);
+    if (!video) {
+      showFeedback(am ? 'እባክዎ ከ5 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 5 MB.');
       e.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setNewPhotoVideo(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    setNewPhotoVideo(video);
+    if (!newPhotoImage) {
+      const poster = await captureVideoPoster(video);
+      if (poster) setNewPhotoImage(poster);
+    }
+    e.target.value = '';
   };
 
   const childMemoryEvents = getChildrenMemoryEvents();
@@ -979,6 +1098,7 @@ export default function AdminDashboard({
     setNewChildMemDate('Current Term');
     setNewChildMemDesc('');
     setNewChildMemImage('');
+    setNewChildMemVideo('');
   };
 
   const startEditChildMemory = (m: ChildrenMemoryPhoto) => {
@@ -988,14 +1108,20 @@ export default function AdminDashboard({
     setNewChildMemDate(m.date);
     setNewChildMemDesc(m.description);
     setNewChildMemImage(m.image);
+    setNewChildMemVideo(m.video || '');
     setIsAddingChildMemory(true);
   };
 
-  const handleAddChildMemorySubmit = (e: React.FormEvent) => {
+  const handleAddChildMemorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChildMemTitle.trim()) return;
-    if (!newChildMemImage) {
-      showFeedback(am ? 'እባክዎ ለዚህ ትዝታ መጀመሪያ ፎቶ ይስቀሉ።' : 'Please upload a photo for this memory first.');
+    const video = newChildMemVideo.trim() || undefined;
+    let image = newChildMemImage;
+    if (!image && video) {
+      image = await captureVideoPoster(video);
+    }
+    if (!image) {
+      showFeedback(am ? 'እባክዎ ለዚህ ትዝታ መጀመሪያ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
       return;
     }
 
@@ -1010,10 +1136,11 @@ export default function AdminDashboard({
           description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
           event,
           date: newChildMemDate.trim() || 'Current Term',
-          image: newChildMemImage,
+          image,
+          video,
         });
       }
-      showFeedback(am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory photo updated!');
+      showFeedback(am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory updated!');
     } else {
       addChildrenMemory({
         id: `child-mem-${Date.now()}`,
@@ -1021,13 +1148,32 @@ export default function AdminDashboard({
         description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
         event,
         date: newChildMemDate.trim() || 'Current Term',
-        image: newChildMemImage,
+        image,
+        video,
       });
-      showFeedback(am ? 'አዲስ የልጆች ትዝታ ፎቶ ተቀምጧል!' : 'New children memory photo added to the gallery!');
+      showFeedback(am ? 'አዲስ የልጆች ትዝታ ተቀምጧል!' : 'New children memory added to the gallery!');
     }
 
     resetChildMemoryForm();
     setIsAddingChildMemory(false);
+  };
+
+  const handleChildMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const video = await readVideoAsDataUrl(file, 5 * 1024 * 1024);
+    if (!video) {
+      showFeedback(am ? 'እባክዎ ከ5 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    setNewChildMemVideo(video);
+    if (!newChildMemImage) {
+      const poster = await captureVideoPoster(video);
+      if (poster) setNewChildMemImage(poster);
+    }
+    e.target.value = '';
+    showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready. Save to add it to Our Memories.');
   };
 
   const handleRenameEvent = (oldEvent: string, newEvent: string) => {
@@ -1046,6 +1192,83 @@ export default function AdminDashboard({
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  const resetBulkChildMemoryForm = () => {
+    setBulkChildMemItems([]);
+    setBulkChildMemEvent('');
+    setBulkChildMemDate('Current Term');
+    setBulkChildMemDesc('');
+  };
+
+  const handleChildMemoryBulkUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files: File[] = [];
+    if (e.target.files) {
+      for (let fileIndex = 0; fileIndex < e.target.files.length; fileIndex += 1) {
+        const candidate = e.target.files.item(fileIndex);
+        if (candidate && candidate.type.startsWith('image/')) {
+          files.push(candidate);
+        }
+      }
+    }
+    e.target.value = '';
+    if (!files.length) return;
+    setBulkChildMemUploading(true);
+    const defaultEvent = bulkChildMemEvent.trim();
+    const stamp = Date.now();
+    const nextItems: BulkChildMemoryItem[] = [];
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      const image = await readImageAsDataUrl(file, 1400, 0.82);
+      if (!image) continue;
+      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      nextItems.push({
+        id: `bulk-${stamp}-${index}`,
+        fileName: file.name,
+        image,
+        title: (cleanName || `Memory ${index + 1}`).slice(0, 80),
+        event: defaultEvent,
+      });
+    }
+    setBulkChildMemUploading(false);
+    if (nextItems.length) {
+      setBulkChildMemItems((prev) => [...prev, ...nextItems]);
+      showFeedback(am ? `${nextItems.length} ፎቶዎች ተዘጋጅተዋል።` : `${nextItems.length} photo${nextItems.length === 1 ? '' : 's'} ready to assign and save.`);
+    } else {
+      showFeedback(am ? 'ፎቶዎቹን ማንበብ አልተቻለም።' : 'Could not read those photos. Please try again.');
+    }
+  };
+
+  const updateBulkChildMemoryItem = (id: string, patch: Partial<Pick<BulkChildMemoryItem, 'title' | 'event'>>) => {
+    setBulkChildMemItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const removeBulkChildMemoryItem = (id: string) => {
+    setBulkChildMemItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleBulkChildMemorySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bulkChildMemItems.length) {
+      showFeedback(am ? 'እባክዎ መጀመሪያ ፎቶዎችን ይምረጡ።' : 'Please choose photos to upload first.');
+      return;
+    }
+    const fallbackEvent = bulkChildMemEvent.trim() || 'General';
+    const date = bulkChildMemDate.trim() || 'Current Term';
+    const description = bulkChildMemDesc.trim() || 'Sunday school children memory photo.';
+    const stamp = Date.now();
+    bulkChildMemItems.forEach((item, index) => {
+      addChildrenMemory({
+        id: `child-mem-${stamp}-${index}`,
+        title: item.title.trim() || item.fileName,
+        description,
+        event: item.event.trim() || fallbackEvent,
+        date,
+        image: item.image,
+      });
+    });
+    showFeedback(am ? `${bulkChildMemItems.length} የልጆች ትዝታ ፎቶዎች ተቀምጠዋል!` : `${bulkChildMemItems.length} children memories added!`);
+    resetBulkChildMemoryForm();
   };
 
   const filteredChildMemories = childMemories.filter((m) => {
@@ -1197,6 +1420,9 @@ export default function AdminDashboard({
                 <button onClick={() => setActiveTab('overview')} className={tabBtn('overview')}>
                   <Home className="w-4 h-4" aria-hidden="true" /> {am ? 'አጠቃላይ እይታ' : 'Overview'}
                 </button>
+                <button onClick={() => setActiveTab('finance')} className={tabBtn('finance')}>
+                  <CalendarDays className="w-4 h-4" aria-hidden="true" /> {am ? 'ወርሃዊ ሒሳብ' : 'Monthly Finance'}
+                </button>
                 <button onClick={() => setActiveTab('donations')} className={tabBtn('donations')}>
                   <ScrollText className="w-4 h-4" aria-hidden="true" /> {am ? 'ልገሳዎች' : 'Donations'} ({donorRows.length})
                 </button>
@@ -1221,13 +1447,77 @@ export default function AdminDashboard({
               {activeTab === 'overview' && (
                 <div className="space-y-6">
 
+                  {/* Ethiopian month snapshot — income, expenses and balance for this month */}
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                          <CalendarDays className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-black text-slate-900">
+                            {am
+                              ? `${currentMonthInfo.nameAm} ${currentEthYear} ዓ.ም — ወር ${currentEthMonth} ከ13`
+                              : `${currentMonthInfo.name} ${currentEthYear} EC — Month ${currentEthMonth} of 13`}
+                          </p>
+                          <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                            {am
+                              ? `ዛሬ ${formatEthiopianDate(new Date())} ነው። ወሩ ${formatGregorianShort(currentMonthInfo.end)} ይበቃል።`
+                              : `Today is ${formatEthiopianDate(new Date())}. This month ends ${formatGregorianShort(currentMonthInfo.end)} (${daysLeftInMonth} day${daysLeftInMonth === 1 ? '' : 's'} left).`}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('finance')}
+                        className="btn btn-sm btn-primary rounded-xl min-h-11"
+                      >
+                        <TrendingUp className="w-4 h-4" aria-hidden="true" />
+                        {am ? 'ሙሉ ወርሃዊ ሒሳብ' : 'Open Monthly Finance'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                      <div className="rounded-xl bg-white border border-slate-200 p-3">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ገቢ' : 'Income This Month'}</span>
+                        <span className="text-lg font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots'}</span>
+                      </div>
+                      <div className="rounded-xl bg-white border border-slate-200 p-3">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
+                        <span className="text-lg font-black text-rose-600">{usdLabel(currentMonthExpenses)}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500">{am ? 'የተመዘገቡ ወጪዎች' : 'Recorded expenses'}</span>
+                      </div>
+                      <div className="rounded-xl bg-white border border-slate-200 p-3">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ቀሪ' : 'Balance This Month'}</span>
+                        <span className={`text-lg font-black ${currentMonthBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(currentMonthBalance)}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500">{am ? 'ገቢ − ወጪ' : 'Income − expenses'}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white/70 border border-indigo-100 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 sm:block">
+                        <span className="font-bold uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ገቢ` : `${currentEthYear} EC Income`}</span>
+                        <span className="block sm:mt-0.5 font-black text-slate-900">{usdLabel(currentYearTotals.income)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 sm:block">
+                        <span className="font-bold uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ወጪ` : `${currentEthYear} EC Expenses`}</span>
+                        <span className="block sm:mt-0.5 font-black text-slate-900">{usdLabel(currentYearTotals.expense)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 sm:block">
+                        <span className="font-bold uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ቀሪ` : `${currentEthYear} EC Balance`}</span>
+                        <span className={`block sm:mt-0.5 font-black ${currentYearTotals.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(currentYearTotals.balance)}</span>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Quick Stat Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
                     <div className="card p-4 flex flex-col">
-                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የተሰበሰበ ጠቅላላ' : 'Total Raised'}</span>
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የሁሉም ጊዜ ጠቅላላ' : 'All-Time Total Raised'}</span>
                       <span className="text-lg sm:text-xl font-black text-slate-900">${totalRaised.toLocaleString()} USD</span>
                       <span className="mt-1 text-[11px] font-semibold text-slate-500">
-                        {am ? 'የተረጋገጡ ስክሪንሾት − ወጪዎች' : 'Approved screenshots − expenses'}
+                        {am ? 'ሁሉም የተረጋገጡ ስክሪንሾት − ሁሉም ወጪዎች' : 'All approved screenshots − all expenses'}
                       </span>
                     </div>
                     <div className="card p-4">
@@ -1354,6 +1644,253 @@ export default function AdminDashboard({
                     )}
                   </div>
 
+                </div>
+              )}
+
+              {/* TAB: MONTHLY FINANCE — Ethiopian calendar months and yearly totals */}
+              {activeTab === 'finance' && (
+                <div className="space-y-6">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                          <CalendarDays className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-base font-black text-slate-900">
+                            {am ? 'የኢትዮጵያ ወርሃዊ ሒሳብ' : 'Ethiopian Monthly Finance'}
+                          </h4>
+                          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                            {am
+                              ? `ዛሬ ${formatEthiopianDate(new Date())} ነው። ${currentMonthInfo.nameAm} በ${formatGregorianShort(currentMonthInfo.end)} ይበቃል።`
+                              : `Today is ${formatEthiopianDate(new Date())}. ${currentMonthInfo.name} ends on ${formatGregorianShort(currentMonthInfo.end)} (${daysLeftInMonth} day${daysLeftInMonth === 1 ? '' : 's'} left).`}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-indigo-100 text-indigo-700 px-3 py-1 text-[11px] font-black uppercase">
+                        {am ? `ወር ${currentEthMonth} ከ13` : `Month ${currentEthMonth} of 13`}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                      <div className="card p-4">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ገቢ' : 'Income This Month'}</span>
+                        <span className="text-lg sm:text-xl font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
+                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots only'}</span>
+                      </div>
+                      <div className="card p-4">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
+                        <span className="text-lg sm:text-xl font-black text-rose-600">{usdLabel(currentMonthExpenses)}</span>
+                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተመዘገቡ ወጪዎች' : 'All recorded expenses'}</span>
+                      </div>
+                      <div className="card p-4">
+                        <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ቀሪ' : 'Balance This Month'}</span>
+                        <span className={`text-lg sm:text-xl font-black ${currentMonthBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(currentMonthBalance)}</span>
+                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'ገቢ − ወጪ' : 'Income minus expenses'}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-left">
+                      <div>
+                        <p className="text-[11px] font-black uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ጠቅላላ ገቢ` : `${currentEthYear} EC Income So Far`}</p>
+                        <p className="font-black text-slate-900">{usdLabel(currentYearTotals.income)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-black uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ጠቅላላ ወጪ` : `${currentEthYear} EC Expenses So Far`}</p>
+                        <p className="font-black text-slate-900">{usdLabel(currentYearTotals.expense)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-black uppercase text-slate-400">{am ? `${currentEthYear} ዓ.ም ቀሪ` : `${currentEthYear} EC Balance So Far`}</p>
+                        <p className={`font-black ${currentYearTotals.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(currentYearTotals.balance)}</p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                      {am
+                        ? 'ገቢ የሚቆጠረው ከተረጋገጡ የባንክ ስክሪንሾት ብቻ ነው። ወጪዎች የተመዘገቡት በሙሉ ናቸው። ወራት በኢትዮጵያ ዘመን አቆጣጠር ናቸው፤ ዓመቱ በመስከረም ይጀምራል።'
+                        : 'Income counts verified bank screenshots only. Expenses count every recorded expense. Months follow the Ethiopian calendar, which starts in Meskerem (September). When a month ends, its totals stay in the yearly total.'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                          <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm sm:text-base font-black text-slate-900">
+                            {am ? 'የዓመት ወርሃዊ ጠቅላላዎች' : 'Monthly totals by Ethiopian year'}
+                          </h4>
+                          <p className="text-xs font-semibold text-slate-500">
+                            {am ? `${financeYear} ዓ.ም — መስከረም እስከ ጳጉሜ` : `${financeYear} EC — Meskerem to Pagume`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFinanceYear((y) => y - 1)}
+                          className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                        >
+                          ← {am ? 'ቀድሞ' : 'Previous'}
+                        </button>
+                        <select
+                          aria-label="Ethiopian year"
+                          value={financeYear}
+                          onChange={(e) => setFinanceYear(Number(e.target.value))}
+                          className="input input-sm min-h-11 w-auto"
+                        >
+                          {financeYears.map((year) => (
+                            <option key={year} value={year}>{year} EC</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setFinanceYear((y) => y + 1)}
+                          className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                        >
+                          {am ? 'ቀጣይ' : 'Next'} →
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[720px] text-sm text-left">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400">
+                            <th className="py-2.5 px-3 font-black">{am ? 'ወር' : 'Month'}</th>
+                            <th className="py-2.5 px-3 font-black">{am ? 'የግሪጎሪያን ቀናት' : 'Gregorian dates'}</th>
+                            <th className="py-2.5 px-3 font-black text-right">{am ? 'ገቢ' : 'Income'}</th>
+                            <th className="py-2.5 px-3 font-black text-right">{am ? 'ወጪ' : 'Expenses'}</th>
+                            <th className="py-2.5 px-3 font-black text-right">{am ? 'ቀሪ' : 'Balance'}</th>
+                            <th className="py-2.5 px-3 font-black">{am ? 'ሁኔታ' : 'Status'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {financeMonthRows.map((row) => (
+                            <tr key={row.key} className={row.status === 'current' ? 'bg-indigo-50/60' : ''}>
+                              <td className="py-3 px-3">
+                                <p className="font-bold text-slate-900">{am ? row.monthNameAm : row.monthName}</p>
+                                <p className="text-[11px] font-semibold text-slate-400">
+                                  {am ? `${row.month}ኛ ወር` : `Month ${row.month}`}
+                                </p>
+                              </td>
+                              <td className="py-3 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">
+                                {formatGregorianShort(row.start)} – {formatGregorianShort(row.end)}, {row.end.year}
+                              </td>
+                              <td className="py-3 px-3 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">{usdLabel(row.income)}</td>
+                              <td className="py-3 px-3 text-right font-bold text-rose-600 tabular-nums whitespace-nowrap">{usdLabel(row.expense)}</td>
+                              <td className={`py-3 px-3 text-right font-black tabular-nums whitespace-nowrap ${row.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(row.balance)}</td>
+                              <td className="py-3 px-3">
+                                <span className={`badge !px-2 !py-0.5 text-[10px] font-black uppercase whitespace-nowrap ${
+                                  row.status === 'current'
+                                    ? 'bg-indigo-100 text-indigo-700'
+                                    : row.status === 'closed'
+                                    ? 'bg-slate-100 text-slate-600'
+                                    : 'bg-slate-50 text-slate-400'
+                                }`}>
+                                  {row.status === 'current'
+                                    ? (am ? 'አሁን' : 'Current')
+                                    : row.status === 'closed'
+                                    ? (am ? 'ተዘግቷል' : 'Closed')
+                                    : (am ? 'መጪ' : 'Upcoming')}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t-2 border-slate-300 bg-slate-50 font-black">
+                            <td colSpan={2} className="py-3 px-3 text-slate-900">
+                              {am ? `${financeYear} ዓ.ም የዓመት ጠቅላላ` : `${financeYear} EC Year Total`}
+                            </td>
+                            <td className="py-3 px-3 text-right text-emerald-700 tabular-nums whitespace-nowrap">{usdLabel(financeYearTotals.income)}</td>
+                            <td className="py-3 px-3 text-right text-rose-600 tabular-nums whitespace-nowrap">{usdLabel(financeYearTotals.expense)}</td>
+                            <td className={`py-3 px-3 text-right tabular-nums whitespace-nowrap ${financeYearTotals.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(financeYearTotals.balance)}</td>
+                            <td className="py-3 px-3 text-[11px] font-bold text-slate-500">
+                              {financeYear < currentEthYear
+                                ? (am ? 'የተዘጋ ዓመት' : 'Closed year')
+                                : financeYear === currentEthYear
+                                ? (am ? 'እስካሁን' : 'Year to date')
+                                : (am ? 'መጪ ዓመት' : 'Upcoming year')}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    <p className="text-xs font-semibold text-slate-500">
+                      {am
+                        ? `የተዘጉ ወራት ጠቅላላ: ገቢ ${usdLabel(closedFinanceIncome)} • ወጪ ${usdLabel(closedFinanceExpense)} • ቀሪ ${usdLabel(closedFinanceIncome - closedFinanceExpense)}`
+                        : `Closed months so far: Income ${usdLabel(closedFinanceIncome)} • Expenses ${usdLabel(closedFinanceExpense)} • Balance ${usdLabel(closedFinanceIncome - closedFinanceExpense)}`}
+                    </p>
+                  </div>
+
+                  {/* Current month's verified income entries */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                          <TrendingUp className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-black text-slate-900">
+                            {am ? `የ${currentMonthInfo.nameAm} ገቢ መዝገቦች` : `${currentMonthInfo.name} verified income`}
+                          </h4>
+                          <p className="text-xs text-slate-500 font-medium">{currentMonthProofs.length} {am ? 'ስክሪንሾት' : 'screenshot(s)'}</p>
+                        </div>
+                      </div>
+                      {currentMonthProofs.length === 0 ? (
+                        <p className="text-sm text-slate-500 font-medium py-3 text-center">
+                          {am ? 'በዚህ ወር የተረጋገጠ ገቢ የለም።' : 'No verified income in this month yet.'}
+                        </p>
+                      ) : (
+                        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                          {currentMonthProofs.map((proof) => (
+                            <div key={proof.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900 break-words">{proof.donorName}</p>
+                                <p className="text-xs text-slate-500">{ethiopianAndGregorianDateLabel(proof.timestamp)}</p>
+                              </div>
+                              <span className="text-sm font-black text-emerald-700 shrink-0">{usdLabel(Number(proof.amount) || 0)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                          <ReceiptText className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-black text-slate-900">
+                            {am ? `የ${currentMonthInfo.nameAm} ወጪዎች` : `${currentMonthInfo.name} expenses`}
+                          </h4>
+                          <p className="text-xs text-slate-500 font-medium">{currentMonthExpenseItems.length} {am ? 'መዝገብ' : 'record(s)'}</p>
+                        </div>
+                      </div>
+                      {currentMonthExpenseItems.length === 0 ? (
+                        <p className="text-sm text-slate-500 font-medium py-3 text-center">
+                          {am ? 'በዚህ ወር ወጪ አልተመዘገበም።' : 'No expenses recorded in this month yet.'}
+                        </p>
+                      ) : (
+                        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                          {currentMonthExpenseItems.map((expense) => (
+                            <div key={expense.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900 break-words">{expense.title}</p>
+                                <p className="text-xs text-slate-500">{expense.category} • {ethiopianAndGregorianDateLabel(expense.timestamp)}</p>
+                              </div>
+                              <span className="text-sm font-black text-rose-600 shrink-0">{usdLabel(Number(expense.amount) || 0)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1514,16 +2051,200 @@ export default function AdminDashboard({
                         </p>
                       </div>
 
+                      <div className="rounded-2xl border border-pink-200 bg-white p-4 space-y-2">
+                        <span className="label flex items-center gap-1.5">
+                          <Video className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'ቁመታዊ ቪዲዮ (አማራጭ)' : 'Portrait Video (Optional Upload)'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="w-20 aspect-[9/16] rounded-lg overflow-hidden border border-pink-200 bg-slate-900 flex items-center justify-center shrink-0">
+                            {newChildMemVideo ? (
+                              <video
+                                src={newChildMemVideo}
+                                poster={newChildMemImage || undefined}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Video className="w-6 h-6 text-slate-500" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="btn btn-pink cursor-pointer !mb-0">
+                              <Video className="w-4 h-4" aria-hidden="true" />
+                              {newChildMemVideo ? (am ? 'ሌላ ቪዲዮ ምረጥ' : 'Replace Video') : (am ? 'ቪዲዮ ምረጥ' : 'Choose Video')}
+                              <input type="file" accept="video/*" className="hidden" onChange={handleChildMemoryVideoUpload} />
+                            </label>
+                            {newChildMemVideo && (
+                              <button
+                                type="button"
+                                onClick={() => setNewChildMemVideo('')}
+                                className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700"
+                              >
+                                {am ? 'አስወግድ' : 'Remove'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          {am
+                            ? 'ከ5 ሜባ በታች የሆነ አጭር ቁመታዊ ቪዲዮ (MP4/WebM)። ፎቶ ካልመረጡ የፖስተር ፍሬም በራስ-ሰር ይፈጠራል።'
+                            : 'Short vertical MP4/WebM clip under 5 MB. If no photo is chosen, a poster frame is generated automatically.'}
+                        </p>
+                      </div>
+
                       <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
                         <button type="submit" className="btn btn-pink w-full sm:w-auto">
                           <Save className="w-4 h-4" aria-hidden="true" />
                           {editingChildMemoryId
                             ? (am ? 'ለውጦቹን አስቀምጥ' : 'Save Changes')
-                            : (am ? 'ትዝታውን አስቀምጥ' : 'Save Memory Photo')}
+                            : (am ? 'ትዝታውን አስቀምጥ' : 'Save Memory')}
                         </button>
                       </div>
                     </form>
                   )}
+
+                  {/* Bulk photo uploader: choose many photos and assign each event */}
+                  <div className="card p-5 space-y-4 text-left border border-pink-100">
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" />
+                        {am ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ስቀል' : 'Bulk Upload Photos'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {am
+                          ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ለእያንዳንዱ ፎቶ የተለየ ክስተት መመደብ ይችላሉ።'
+                          : 'Choose multiple photos at once, then assign each photo its own event — use the same event for one album or different events per photo.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label htmlFor="bulk-child-mem-event" className="label">{am ? 'ነባሪ ክስተት' : 'Default Event'}</label>
+                        <input
+                          id="bulk-child-mem-event"
+                          type="text"
+                          list="child-mem-events-bulk"
+                          value={bulkChildMemEvent}
+                          onChange={(e) => setBulkChildMemEvent(e.target.value)}
+                          placeholder={am ? 'ለምሳሌ፦ የእሁድ ምልጃ' : 'e.g. Sunday Worship'}
+                          className="input font-semibold"
+                        />
+                        <datalist id="child-mem-events-bulk">
+                          {childMemoryEvents.map((ev) => (
+                            <option key={ev} value={ev} />
+                          ))}
+                        </datalist>
+                      </div>
+                      <div>
+                        <label htmlFor="bulk-child-mem-date" className="label">{am ? 'ቀን / ወቅት' : 'Date / Period'}</label>
+                        <input
+                          id="bulk-child-mem-date"
+                          type="text"
+                          value={bulkChildMemDate}
+                          onChange={(e) => setBulkChildMemDate(e.target.value)}
+                          placeholder="e.g. January 2026"
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="bulk-child-mem-desc" className="label">{am ? 'መግለጫ' : 'Description'}</label>
+                        <input
+                          id="bulk-child-mem-desc"
+                          type="text"
+                          value={bulkChildMemDesc}
+                          onChange={(e) => setBulkChildMemDesc(e.target.value)}
+                          placeholder={am ? 'ለሁሉም ፎቶዎች አጭር መግለጫ' : 'Shared description for these photos'}
+                          className="input"
+                        />
+                      </div>
+                    </div>
+
+                    <label className={`btn btn-pink cursor-pointer !mb-0 w-full sm:w-auto ${bulkChildMemUploading ? 'opacity-60 pointer-events-none' : ''}`}>
+                      <Camera className="w-4 h-4" aria-hidden="true" />
+                      {bulkChildMemUploading
+                        ? (am ? 'ፎቶዎችን በማንበብ ላይ...' : 'Reading photos...')
+                        : (am ? 'ብዙ ፎቶዎችን ምረጥ' : 'Choose Multiple Photos')}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={handleChildMemoryBulkUpload}
+                        disabled={bulkChildMemUploading}
+                      />
+                    </label>
+
+                    {bulkChildMemItems.length > 0 && (
+                      <form onSubmit={handleBulkChildMemorySubmit} className="space-y-3 border-t border-pink-100 pt-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          {bulkChildMemItems.map((item, index) => (
+                            <div key={item.id} className="flex gap-3 rounded-2xl border border-pink-200 bg-pink-50/50 p-3">
+                              <img
+                                src={item.image}
+                                alt={item.title}
+                                className="w-20 h-20 rounded-xl object-cover border border-pink-200 shrink-0 bg-white"
+                              />
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <div>
+                                  <label htmlFor={`bulk-title-${item.id}`} className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    {am ? `ርዕስ ${index + 1}` : `Title ${index + 1}`}
+                                  </label>
+                                  <input
+                                    id={`bulk-title-${item.id}`}
+                                    type="text"
+                                    value={item.title}
+                                    onChange={(e) => updateBulkChildMemoryItem(item.id, { title: e.target.value })}
+                                    className="input !min-h-10 !py-1.5 text-sm"
+                                    aria-label={am ? `የፎቶ ${index + 1} ርዕስ` : `Title for photo ${index + 1}`}
+                                  />
+                                </div>
+                                <div>
+                                  <label htmlFor={`bulk-event-${item.id}`} className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    {am ? 'ክስተት' : 'Event'}
+                                  </label>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      id={`bulk-event-${item.id}`}
+                                      type="text"
+                                      list="child-mem-events-bulk"
+                                      value={item.event}
+                                      onChange={(e) => updateBulkChildMemoryItem(item.id, { event: e.target.value })}
+                                      placeholder={bulkChildMemEvent || 'General'}
+                                      className="input !min-h-10 !py-1.5 text-sm font-semibold flex-1"
+                                      aria-label={am ? `የፎቶ ${index + 1} ክስተት` : `Event for photo ${index + 1}`}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => removeBulkChildMemoryItem(item.id)}
+                                      className="w-10 h-10 rounded-full bg-white text-red-600 hover:bg-red-50 border border-red-100 flex items-center justify-center shrink-0"
+                                      aria-label={am ? `ፎቶ ${index + 1} አስወግድ` : `Remove photo ${index + 1}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={resetBulkChildMemoryForm}
+                            className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 w-full sm:w-auto"
+                          >
+                            {am ? 'አጽዳ' : 'Clear'}
+                          </button>
+                          <button type="submit" className="btn btn-pink w-full sm:w-auto">
+                            <Save className="w-4 h-4" aria-hidden="true" />
+                            {am ? `${bulkChildMemItems.length} ትዝታዎችን አስቀምጥ` : `Save ${bulkChildMemItems.length} Memories`}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
 
                   {/* Memory photo adjustment (4:3 preview matching the main page) */}
                   {memCropSrc && (
@@ -1603,9 +2324,22 @@ export default function AdminDashboard({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     {filteredChildMemories.map((m) => (
                       <div key={m.id} className="card overflow-hidden flex flex-col justify-between">
-                        <div className="relative">
-                          <img src={m.image} alt={m.title} className="w-full aspect-4/3 object-cover" />
-                          <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md">
+                        <div className="relative bg-slate-900">
+                          {m.video ? (
+                            <video
+                              src={m.video}
+                              poster={m.image}
+                              controls
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full aspect-[9/16] object-cover bg-slate-900"
+                            />
+                          ) : (
+                            <img src={m.image} alt={m.title} className="w-full aspect-4/3 object-cover" />
+                          )}
+                          <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
+                            {m.video && <Video className="w-3 h-3" aria-hidden="true" />}
                             {m.event}
                           </span>
                         </div>
@@ -1845,7 +2579,7 @@ export default function AdminDashboard({
                               </button>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-500 font-medium">Short MP4 clips, keep under ~5 MB (9:16 portrait works best).</p>
+                          <p className="text-[11px] text-slate-500 font-medium">Short MP4/WebM clips under 5 MB (9:16 portrait works best). A poster frame is generated if no photo is chosen.</p>
                         </div>
                       </div>
 
@@ -1933,6 +2667,25 @@ export default function AdminDashboard({
               {activeTab === 'donations' && (
                 <div className="space-y-6">
 
+                  {/* Current Ethiopian month income snapshot */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} የተረጋገጠ ገቢ` : `${currentMonthInfo.name} Verified Income`}</span>
+                      <span className="text-lg font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{currentMonthProofs.length} {am ? 'ስክሪንሾት' : 'screenshot(s)'}</span>
+                    </div>
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
+                      <span className="text-lg font-black text-rose-600">{usdLabel(currentMonthExpenses)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'ቀሪ' : 'Balance'} {usdLabel(currentMonthBalance)}</span>
+                    </div>
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ የተረጋገጠ ገቢ' : 'All-Time Approved Income'}</span>
+                      <span className="text-lg font-black text-slate-900">{usdLabel(approvedProofTotal)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'ከሁሉም ወራት' : 'Across all months'}</span>
+                    </div>
+                  </div>
+
                   {/* Simple toolbar */}
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                     <h4 className="text-lg font-black text-slate-900">Donors</h4>
@@ -1987,19 +2740,27 @@ export default function AdminDashboard({
               {activeTab === 'expenses' && (
                 <div className="space-y-6">
 
-                  {/* Expense summary */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                  {/* Expense summary: current Ethiopian month + all-time */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} ገቢ` : `${currentMonthInfo.name} Income`}</span>
+                      <span className="text-lg sm:text-xl font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots'}</span>
+                    </div>
+                    <div className="card p-4">
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} ወጪ` : `${currentMonthInfo.name} Expenses`}</span>
+                      <span className="text-lg sm:text-xl font-black text-rose-600">-{usdLabel(currentMonthExpenses)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'ቀሪ' : 'Balance'} {usdLabel(currentMonthBalance)}</span>
+                    </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የቀረው ጠቅላላ' : 'Remaining Total Raised'}</span>
-                      <span className="text-lg sm:text-xl font-black text-slate-900">${totalRaised.toLocaleString()} USD</span>
+                      <span className="text-lg sm:text-xl font-black text-slate-900">{usdLabel(totalRaised)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'ሁሉም ጊዜ' : 'All-time balance'}</span>
                     </div>
                     <div className="card p-4">
-                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ ወጪ' : 'Total Expenses'}</span>
-                      <span className="text-lg sm:text-xl font-black text-rose-600">-${totalExpenses.toLocaleString()} USD</span>
-                    </div>
-                    <div className="card p-4">
-                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የወጪ መዝገቦች' : 'Expense Records'}</span>
-                      <span className="text-lg sm:text-xl font-black text-slate-900">{expenses.length}</span>
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ ወጪ' : 'All-Time Expenses'}</span>
+                      <span className="text-lg sm:text-xl font-black text-rose-600">-{usdLabel(totalExpenses)}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{expenses.length} {am ? 'መዝገቦች' : 'record(s)'}</span>
                     </div>
                   </div>
 
@@ -2012,7 +2773,9 @@ export default function AdminDashboard({
                       <div>
                         <p className="text-sm font-black text-slate-900">{am ? 'አዲስ ወጪ ይመዝግቡ' : 'Record a new expense'}</p>
                         <p className="text-xs text-slate-500 font-medium">
-                          {am ? 'እያንዳንዱ ወጪ ወዲያውኑ ከጠቅላላው ይቀናሻል።' : 'Each expense is subtracted from Total Raised immediately.'}
+                          {am
+                            ? `እያንዳንዱ ወጪ ወዲያውኑ ከጠቅላላው ይቀናሻል፤ በ${currentMonthInfo.nameAm} ወር ሒሳብ ውስጥም ይገባል።`
+                            : `Each expense is subtracted from Total Raised immediately and counts in ${currentMonthInfo.name} (month ${currentEthMonth}) totals.`}
                         </p>
                       </div>
                     </div>
@@ -2098,7 +2861,7 @@ export default function AdminDashboard({
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-bold text-slate-900 break-words">{exp.title}</p>
-                              <p className="text-xs text-slate-500">{exp.category} • {new Date(exp.timestamp).toLocaleString()}</p>
+                              <p className="text-xs text-slate-500">{exp.category} • {ethiopianAndGregorianDateLabel(exp.timestamp)}</p>
                               {exp.note && <p className="text-xs text-slate-500 mt-0.5">{exp.note}</p>}
                             </div>
                             <span className="text-sm font-black text-rose-600 shrink-0">-${exp.amount.toLocaleString()}</span>
@@ -2179,7 +2942,9 @@ export default function AdminDashboard({
                       <div>
                         <h4 className="text-base font-black text-slate-900">{am ? 'መልእክት ሳጥን' : 'Inbox'}</h4>
                         <p className="text-xs text-slate-500 font-medium">
-                          {am ? 'ከContact Us የመጡ መልእክቶችና የአባላት መግቢያ/ምዝገባ ዝርዝር።' : 'Contact Us messages and member signup/login activity.'}
+                          {am
+                            ? 'ከContact Us የመጡ መልእክቶችና የአባላት መግቢያ/ምዝገባ ዝርዝር። ከአንድ ወር በላይ ያሉ የContact Us መልእክቶች በራስ-ሰር ይሰረዛሉ።'
+                            : 'Contact Us messages and member signup/login activity. Contact messages older than one month are deleted automatically.'}
                         </p>
                       </div>
                     </div>

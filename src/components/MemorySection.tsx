@@ -6,7 +6,7 @@ import { MemoryPhotoItem, getMemories, subscribe } from '../memoryStore';
 import { rotateByDay } from '../rotateUtils';
 import {
   Calendar, X, Heart, Search,
-  ChevronRight, ArrowLeft, Loader2, User, Download, Tv
+  ChevronLeft, ChevronRight, ArrowLeft, Loader2, User, Download, Tv, Play
 } from 'lucide-react';
 import { 
   ethiopiaKidsLearning, 
@@ -527,6 +527,38 @@ export default function MemorySection() {
     return filteredPhotos.slice(0, limit);
   }, [filteredPhotos, selectedCategory, visibleCount]);
 
+  const zoomIndex = zoomPhoto
+    ? displayedPhotos.findIndex((photo) => photo.id === zoomPhoto.id)
+    : -1;
+
+  const stepZoom = (delta: number) => {
+    setZoomPhoto((prev) => {
+      if (!prev || displayedPhotos.length < 2) return prev;
+      const idx = displayedPhotos.findIndex((photo) => photo.id === prev.id);
+      const base = idx >= 0 ? idx : 0;
+      return displayedPhotos[(base + delta + displayedPhotos.length) % displayedPhotos.length];
+    });
+  };
+
+  useEffect(() => {
+    if (!zoomPhoto) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setZoomPhoto(null);
+        return;
+      }
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (displayedPhotos.length < 2) return;
+      e.preventDefault();
+      const idx = displayedPhotos.findIndex((photo) => photo.id === zoomPhoto.id);
+      const base = idx >= 0 ? idx : 0;
+      const delta = e.key === 'ArrowRight' ? 1 : -1;
+      setZoomPhoto(displayedPhotos[(base + delta + displayedPhotos.length) % displayedPhotos.length]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomPhoto, displayedPhotos]);
+
   return (
     <section className="section bg-[#F9FAFB] border-b border-slate-200/60" id="memories">
       <div className="container-app">
@@ -853,28 +885,87 @@ export default function MemorySection() {
                 </button>
 
                 {/* Media */}
-                <div className={zoomPhoto.video ? 'relative flex items-center justify-center bg-slate-100 aspect-[9/16] max-h-[55vh] sm:max-h-[70vh]' : 'aspect-video w-full bg-slate-100'}>
+                <div className="relative flex items-center justify-center w-full bg-slate-950">
                   {zoomPhoto.video ? (
                     <video
+                      key={zoomPhoto.id}
                       src={zoomPhoto.video}
                       poster={zoomPhoto.image}
                       controls
                       autoPlay
                       playsInline
-                      className="w-full h-full object-cover"
+                      preload="metadata"
+                      className="mx-auto max-h-[70vh] w-auto max-w-full object-contain bg-slate-950"
                     />
                   ) : (
                     <img
+                      key={zoomPhoto.id}
                       src={zoomPhoto.image}
                       alt={zoomPhoto.title}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                      className="max-h-[70vh] w-full object-contain bg-slate-950"
                     />
+                  )}
+
+                  {displayedPhotos.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => stepZoom(-1)}
+                        className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                        aria-label={language === 'am' ? 'ያለፈው ፎቶ' : 'Previous photo'}
+                      >
+                        <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => stepZoom(1)}
+                        className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                        aria-label={language === 'am' ? 'ቀጣይ ፎቶ' : 'Next photo'}
+                      >
+                        <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <span className="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-950/70 text-white text-[11px] font-bold px-3 py-1 rounded-full z-20 tabular-nums">
+                        {(zoomIndex >= 0 ? zoomIndex : 0) + 1} / {displayedPhotos.length}
+                      </span>
+                    </>
                   )}
                 </div>
 
                 {/* Details */}
                 <div className="p-6 sm:p-8 space-y-5">
+                  {displayedPhotos.length > 1 && (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                      {displayedPhotos.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setZoomPhoto(item)}
+                          title={item.title}
+                          aria-label={item.title}
+                          aria-current={item.id === zoomPhoto.id}
+                          className={`relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                            item.id === zoomPhoto.id
+                              ? 'border-indigo-600 opacity-100'
+                              : 'border-transparent opacity-55 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={item.image}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                          {item.video && (
+                            <span className="absolute inset-0 flex items-center justify-center bg-slate-950/35">
+                              <Play className="w-3.5 h-3.5 fill-white text-white" aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold uppercase tracking-widest border border-indigo-100">
                       {catLabel(zoomPhoto.category)}

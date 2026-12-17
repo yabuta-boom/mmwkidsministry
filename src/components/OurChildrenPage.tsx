@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight, Film, Play } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
@@ -11,10 +11,13 @@ import {
 
 const PAGE_SIZE = 12;
 
+type MediaFilter = 'all' | 'photos' | 'videos';
+
 export default function OurChildrenPage() {
   const { language } = useLanguage();
   const [memories, setMemories] = useState<ChildrenMemoryPhoto[]>(() => getChildrenMemories());
   const [selectedEvent, setSelectedEvent] = useState<string>('all');
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<ChildrenMemoryPhoto | null>(null);
@@ -41,25 +44,70 @@ export default function OurChildrenPage() {
 
   const allLabel = language === 'am' ? 'ሁሉም ትዝታዎች' : 'All Memories';
 
+  const mediaCounts = useMemo(() => {
+    const scoped = memories.filter((m) => selectedEvent === 'all' || m.event === selectedEvent);
+    const videos = scoped.filter((m) => !!m.video).length;
+    return {
+      all: scoped.length,
+      photos: scoped.length - videos,
+      videos,
+    };
+  }, [memories, selectedEvent]);
+
   const filtered = useMemo(() => {
     const searchLower = (searchTerm || '').toLowerCase();
     const list = memories.filter((m) => {
       const matchesEvent = selectedEvent === 'all' || m.event === selectedEvent;
+      const matchesMedia =
+        mediaFilter === 'all' ||
+        (mediaFilter === 'videos' ? !!m.video : !m.video);
       const matchesSearch =
         (m.title || '').toLowerCase().includes(searchLower) ||
         (m.description || '').toLowerCase().includes(searchLower) ||
         (m.date || '').toLowerCase().includes(searchLower) ||
         (m.event || '').toLowerCase().includes(searchLower);
-      return matchesEvent && matchesSearch;
+      return matchesEvent && matchesMedia && matchesSearch;
     });
     const pinned = list.filter((m) => m.pinned);
     const rest = list.filter((m) => !m.pinned);
     return [...pinned, ...rest];
-  }, [memories, selectedEvent, searchTerm]);
+  }, [memories, selectedEvent, mediaFilter, searchTerm]);
 
   useEffect(() => {
     setPage(1);
-  }, [selectedEvent, searchTerm]);
+  }, [selectedEvent, mediaFilter, searchTerm]);
+
+  const selectedIndex = selectedPhoto
+    ? filtered.findIndex((m) => m.id === selectedPhoto.id)
+    : -1;
+
+  const stepSelected = (delta: number) => {
+    setSelectedPhoto((prev) => {
+      if (!prev || filtered.length < 2) return prev;
+      const idx = filtered.findIndex((m) => m.id === prev.id);
+      const base = idx >= 0 ? idx : 0;
+      return filtered[(base + delta + filtered.length) % filtered.length];
+    });
+  };
+
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedPhoto(null);
+        return;
+      }
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (filtered.length < 2) return;
+      e.preventDefault();
+      const idx = filtered.findIndex((m) => m.id === selectedPhoto.id);
+      const base = idx >= 0 ? idx : 0;
+      const delta = e.key === 'ArrowRight' ? 1 : -1;
+      setSelectedPhoto(filtered[(base + delta + filtered.length) % filtered.length]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedPhoto, filtered]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
@@ -112,6 +160,42 @@ export default function OurChildrenPage() {
               />
             </div>
           </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 pt-4 border-t border-slate-100">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              {language === 'am' ? 'የሚዲያ ዓይነት' : 'Media type'}
+            </span>
+            <div
+              className="inline-flex w-full sm:w-auto items-center gap-1 p-1 rounded-full bg-slate-100 border border-slate-200"
+              role="group"
+              aria-label={language === 'am' ? 'በሚዲያ ዓይነት ማጣራት' : 'Filter by media type'}
+            >
+              {([
+                { key: 'all' as MediaFilter, label: language === 'am' ? 'ሁሉም' : 'All', count: mediaCounts.all },
+                { key: 'photos' as MediaFilter, label: language === 'am' ? 'ፎቶዎች' : 'Photos', count: mediaCounts.photos },
+                { key: 'videos' as MediaFilter, label: language === 'am' ? 'ቪዲዮዎች' : 'Videos', count: mediaCounts.videos },
+              ]).map((tab) => {
+                const active = mediaFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setMediaFilter(tab.key)}
+                    aria-pressed={active}
+                    className={`flex-1 sm:flex-none min-h-11 px-3.5 sm:px-4 rounded-full text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                      active ? 'bg-white text-pink-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {tab.key === 'videos' && <Film className="w-3.5 h-3.5" aria-hidden="true" />}
+                    {tab.label}
+                    <span className={`tabular-nums ${active ? 'text-pink-400' : 'text-slate-400'}`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Memory Grid */}
@@ -130,16 +214,36 @@ export default function OurChildrenPage() {
                     onClick={() => setSelectedPhoto(photo)}
                     className="card card-hover overflow-hidden flex flex-col text-left group cursor-pointer"
                   >
-                    <div className="relative w-full aspect-4/3 bg-slate-100 overflow-hidden">
-                      <img
-                        src={photo.image}
-                        alt={photo.title}
-                        className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                        referrerPolicy="no-referrer"
-                      />
+                    <div className={`relative w-full ${photo.video ? 'aspect-[9/16]' : 'aspect-4/3'} bg-slate-100 overflow-hidden`}>
+                      {photo.video ? (
+                        <>
+                          <video
+                            src={photo.video}
+                            poster={photo.image}
+                            muted
+                            loop
+                            playsInline
+                            preload="metadata"
+                            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/65 text-white flex items-center justify-center border border-white/35 shadow-lg">
+                              <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white translate-x-0.5" aria-hidden="true" />
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <img
+                          src={photo.image}
+                          alt={photo.title}
+                          className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
                       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/70 to-transparent pointer-events-none" aria-hidden="true" />
 
-                      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-slate-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20">
+                      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-slate-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20 flex items-center gap-1.5">
+                        {photo.video && <Film className="w-3 h-3" aria-hidden="true" />}
                         {photo.event}
                       </div>
 
@@ -195,7 +299,17 @@ export default function OurChildrenPage() {
               <Search className="w-7 h-7 text-slate-400" aria-hidden="true" />
             </div>
             <p className="text-sm font-bold text-slate-500">
-              {language === 'am' ? 'ከፍለጋዎ ጋር የሚመሳሰል ትዝታ አልተገኘም።' : 'No memories found matching your search.'}
+              {language === 'am'
+                ? mediaFilter === 'videos'
+                  ? 'ቪዲዮ አልተገኘም።'
+                  : mediaFilter === 'photos'
+                    ? 'ፎቶ አልተገኘም።'
+                    : 'ከፍለጋዎ ጋር የሚመሳሰል ትዝታ አልተገኘም።'
+                : mediaFilter === 'videos'
+                  ? 'No videos found matching your search.'
+                  : mediaFilter === 'photos'
+                    ? 'No photos found matching your search.'
+                    : 'No memories found matching your search.'}
             </p>
           </div>
         )}
@@ -221,18 +335,91 @@ export default function OurChildrenPage() {
                     <X className="w-5 h-5" aria-hidden="true" />
                   </button>
 
-                  <div className="w-full aspect-video bg-slate-100">
-                    <img
-                      src={selectedPhoto.image}
-                      alt={selectedPhoto.title}
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
+                  <div className="relative flex items-center justify-center w-full min-h-[240px] bg-slate-950">
+                    {selectedPhoto.video ? (
+                      <video
+                        key={selectedPhoto.id}
+                        src={selectedPhoto.video}
+                        poster={selectedPhoto.image}
+                        controls
+                        autoPlay
+                        playsInline
+                        preload="metadata"
+                        className="max-h-[70vh] w-auto max-w-full object-contain bg-slate-950"
+                      />
+                    ) : (
+                      <img
+                        key={selectedPhoto.id}
+                        src={selectedPhoto.image}
+                        alt={selectedPhoto.title}
+                        className="max-h-[70vh] w-full object-contain bg-slate-950"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+
+                    {filtered.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => stepSelected(-1)}
+                          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                          aria-label={language === 'am' ? 'ያለፈው ትዝታ' : 'Previous memory'}
+                        >
+                          <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepSelected(1)}
+                          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                          aria-label={language === 'am' ? 'ቀጣይ ትዝታ' : 'Next memory'}
+                        >
+                          <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                        <span className="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-950/70 text-white text-[11px] font-bold px-3 py-1 rounded-full z-20 tabular-nums">
+                          {(selectedIndex >= 0 ? selectedIndex : 0) + 1} / {filtered.length}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="p-5 sm:p-8 space-y-4">
+                    {filtered.length > 1 && (
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                        {filtered.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedPhoto(item)}
+                            title={item.title}
+                            aria-label={item.title}
+                            aria-current={item.id === selectedPhoto.id}
+                            className={`relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                              item.id === selectedPhoto.id
+                                ? 'border-pink-500 opacity-100'
+                                : 'border-transparent opacity-55 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={item.image}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                            {item.video && (
+                              <span className="absolute inset-0 flex items-center justify-center bg-slate-950/35">
+                                <Play className="w-3.5 h-3.5 fill-white text-white" aria-hidden="true" />
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="badge-pink">{selectedPhoto.event}</span>
+                      <span className="badge-pink flex items-center gap-1.5">
+                        {selectedPhoto.video && <Film className="w-3 h-3" aria-hidden="true" />}
+                        {selectedPhoto.event}
+                      </span>
                       <span className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold uppercase tracking-wider">
                         <Calendar className="w-3.5 h-3.5" aria-hidden="true" /> {selectedPhoto.date}
                       </span>

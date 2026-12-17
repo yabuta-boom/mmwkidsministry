@@ -475,7 +475,7 @@
       "date": "November 2025",
       "photographer": "Teacher Martha",
       "description": "Students working together through their lesson workbooks during Sunday morning classes.",
-      "image": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_classroom_learning.jpg"
     },
     {
       "id": "mem-6",
@@ -484,7 +484,7 @@
       "date": "November 2025",
       "photographer": "Deacon Solomon",
       "description": "Children walking happily to the Sunday school compound in the morning.",
-      "image": "https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_walk_to_school.jpg"
     },
     {
       "id": "mem-7",
@@ -493,7 +493,7 @@
       "date": "December 2025",
       "photographer": "Sister Selamawit",
       "description": "Small groups learning together with volunteer teachers and shared textbooks.",
-      "image": "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_group_learning.jpg"
     },
     {
       "id": "mem-8",
@@ -502,7 +502,7 @@
       "date": "December 2025",
       "photographer": "Teacher Martha",
       "description": "Kids enjoying illustrated Bible storybooks during free reading time.",
-      "image": "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_reading_storybooks.jpg"
     },
     {
       "id": "mem-9",
@@ -511,7 +511,7 @@
       "date": "January 2026",
       "photographer": "Pastor Yosef",
       "description": "Students and teachers smiling together after Sunday service.",
-      "image": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_smiling_students.jpg"
     },
     {
       "id": "mem-10",
@@ -520,7 +520,54 @@
       "date": "January 2026",
       "photographer": "Media Team",
       "description": "Pure joy and laughter during outdoor camp games.",
-      "image": "https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_happy_children.jpg"
+    },
+    {
+      "id": "mem-11",
+      "title": "Hands-On Classroom Learning",
+      "category": "Class Learning",
+      "date": "February 2026",
+      "photographer": "Teacher Martha",
+      "description": "Students practicing their lessons together with guidance from volunteer teachers.",
+      "image": "/images/sample_classroom_learning.jpg",
+      "pinned": true
+    },
+    {
+      "id": "mem-12",
+      "title": "Learning Buddy Groups",
+      "category": "Class Learning",
+      "date": "March 2026",
+      "photographer": "Sister Selamawit",
+      "description": "Small study circles helping every child grow in reading, writing, and faith.",
+      "image": "/images/sample_group_learning.jpg"
+    },
+    {
+      "id": "mem-13",
+      "title": "Reading Corner Adventures",
+      "category": "Class Learning",
+      "date": "March 2026",
+      "photographer": "Teacher Martha",
+      "description": "Children discovering new stories and Bible lessons in the reading corner.",
+      "image": "/images/sample_reading_storybooks.jpg"
+    },
+    {
+      "id": "mem-14",
+      "title": "Smiles After Worship",
+      "category": "Events",
+      "date": "April 2026",
+      "photographer": "Pastor Yosef",
+      "description": "Happy students and teachers sharing smiles after a joyful Sunday service.",
+      "image": "/images/sample_smiling_students.jpg",
+      "pinned": true
+    },
+    {
+      "id": "mem-15",
+      "title": "Walk of Faith to Sunday School",
+      "category": "Events",
+      "date": "May 2026",
+      "photographer": "Media Team",
+      "description": "Children walking together with excitement for another morning of worship and learning.",
+      "image": "/images/sample_walk_to_school.jpg"
     }
   ],
   "children_gallery": [
@@ -539,7 +586,7 @@
       "description": "The little ones sharing toys and laughter after their lesson.",
       "event": "Sunday Gathering",
       "date": "February 2026",
-      "image": "https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_happy_children.jpg"
     },
     {
       "id": "cm-3",
@@ -564,7 +611,7 @@
       "description": "Elementary students working through their workbooks with volunteer teachers.",
       "event": "Bible Class",
       "date": "February 2026",
-      "image": "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_group_learning.jpg"
     },
     {
       "id": "cm-6",
@@ -572,7 +619,7 @@
       "description": "Children enjoying illustrated Bible storybooks during free reading.",
       "event": "Reading Program",
       "date": "March 2026",
-      "image": "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_reading_storybooks.jpg"
     },
     {
       "id": "cm-7",
@@ -580,7 +627,7 @@
       "description": "Students and teachers smiling together after a joyful Sunday gathering.",
       "event": "Sunday Gathering",
       "date": "April 2026",
-      "image": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_smiling_students.jpg"
     },
     {
       "id": "cm-8",
@@ -597,7 +644,7 @@
       "description": "Older students helping to lead lessons and mentor the younger children.",
       "event": "Leadership Training",
       "date": "February 2026",
-      "image": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_classroom_learning.jpg"
     },
     {
       "id": "cm-10",
@@ -605,7 +652,7 @@
       "description": "Youth walking together to the Sunday school compound in the morning light.",
       "event": "Outreach",
       "date": "March 2026",
-      "image": "https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_walk_to_school.jpg"
     },
     {
       "id": "cm-11",
@@ -613,7 +660,7 @@
       "description": "New notebooks handed out to every student at the start of the term.",
       "event": "School Supplies",
       "date": "April 2026",
-      "image": "https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_notebook_writing.jpg"
     },
     {
       "id": "cm-12",
@@ -621,7 +668,7 @@
       "description": "All of our Sunday school children gathered together after worship.",
       "event": "Sunday Gathering",
       "date": "May 2026",
-      "image": "https://images.unsplash.com/photo-1544717297-fa95b6ee9643?auto=format&fit=crop&q=80&w=1200"
+      "image": "/images/sample_big_family.jpg"
     },
     {
       "id": "cm-13",
@@ -630,6 +677,64 @@
       "event": "Kingdom Academy",
       "date": "May 2026",
       "image": "/images/christian_school_building_1783599220278.jpg"
+    },
+    {
+      "id": "cm-14",
+      "title": "Story Time in Bible Class",
+      "description": "Children gathered around illustrated Bible stories during Sunday school reading time.",
+      "event": "Bible Class",
+      "date": "June 2026",
+      "image": "/images/sample_reading_storybooks.jpg",
+      "pinned": true
+    },
+    {
+      "id": "cm-15",
+      "title": "Learning Together in Class",
+      "description": "Students helping one another through their lessons with volunteer teachers.",
+      "event": "Bible Class",
+      "date": "June 2026",
+      "image": "/images/sample_group_learning.jpg",
+      "pinned": true
+    },
+    {
+      "id": "cm-16",
+      "title": "Walking Together in Faith",
+      "description": "Friends walking to the Sunday school compound with joy and expectation.",
+      "event": "Outreach",
+      "date": "July 2026",
+      "image": "/images/sample_walk_to_school.jpg"
+    },
+    {
+      "id": "cm-17",
+      "title": "Friendship & Joy",
+      "description": "Laughter and friendship filling the children?s ministry campus.",
+      "event": "Sunday Gathering",
+      "date": "July 2026",
+      "image": "/images/sample_happy_children.jpg"
+    },
+    {
+      "id": "cm-18",
+      "title": "Big Family Smiles",
+      "description": "Teachers and students celebrating another blessed Sunday together.",
+      "event": "Sunday Gathering",
+      "date": "July 2026",
+      "image": "/images/sample_smiling_students.jpg"
+    },
+    {
+      "id": "cm-19",
+      "title": "New Notebooks, New Hope",
+      "description": "Fresh notebooks ready for a new term of learning and growth.",
+      "event": "School Supplies",
+      "date": "July 2026",
+      "image": "/images/sample_notebook_writing.jpg"
+    },
+    {
+      "id": "cm-20",
+      "title": "Our Growing Family",
+      "description": "The children?s ministry family standing together in faith and love.",
+      "event": "Choir & Worship",
+      "date": "July 2026",
+      "image": "/images/sample_big_family.jpg"
     }
   ]
 }

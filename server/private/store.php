@@ -199,6 +199,20 @@ function mmw_collection_patch(string $collection, string $id, callable $mutator)
     }
 }
 
+function mmw_prune_contact_messages(): int
+{
+    try {
+        $stmt = mmw_db()->prepare(
+            'DELETE FROM contact_messages WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 MONTH)'
+        );
+        $stmt->execute();
+        return $stmt->rowCount();
+    } catch (Throwable $e) {
+        error_log('MMW contact message cleanup failed: ' . $e->getMessage());
+        return 0;
+    }
+}
+
 function mmw_store_totals(): array
 {
     $proofs = mmw_collection_all('payment_proofs');

@@ -14,14 +14,14 @@ const ethiopiaKidsMeals = kidsMealsLocal;
 const ethiopiaKidsChoir = kidsChoirLocal;
 
 // Extra authentic photos for the hero billboard rotation
-const ethiopiaKidsClass = 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&q=80&w=1200';
-const africaKidsSchool = 'https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&q=80&w=1200';
-const childrenLearningClass = 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=1200';
-const kidsReading = 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=1200';
-const schoolKidsSmiling = 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=1200';
-const childrenJoy = 'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&q=80&w=1200';
-const notebookWriting = 'https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&q=80&w=1200';
-const africanChildren = 'https://images.unsplash.com/photo-1544717297-fa95b6ee9643?auto=format&fit=crop&q=80&w=1200';
+const ethiopiaKidsClass = '/images/sample_classroom_learning.jpg';
+const africaKidsSchool = '/images/sample_walk_to_school.jpg';
+const childrenLearningClass = '/images/sample_group_learning.jpg';
+const kidsReading = '/images/sample_reading_storybooks.jpg';
+const schoolKidsSmiling = '/images/sample_smiling_students.jpg';
+const childrenJoy = '/images/sample_happy_children.jpg';
+const notebookWriting = '/images/sample_notebook_writing.jpg';
+const africanChildren = '/images/sample_big_family.jpg';
 
 export { 
   sundaySchoolHeroImg, 

@@ -118,6 +118,53 @@ export const INITIAL_MEMORY_GALLERY: MemoryPhotoItem[] = [
     photographer: 'Media Team',
     description: 'Pure joy and laughter during outdoor camp games.',
     image: childrenJoy
+  },
+  {
+    id: 'mem-11',
+    title: 'Hands-On Classroom Learning',
+    category: 'Class Learning',
+    date: 'February 2026',
+    photographer: 'Teacher Martha',
+    description: 'Students practicing their lessons together with guidance from volunteer teachers.',
+    image: ethiopiaKidsClass,
+    pinned: true
+  },
+  {
+    id: 'mem-12',
+    title: 'Learning Buddy Groups',
+    category: 'Class Learning',
+    date: 'March 2026',
+    photographer: 'Sister Selamawit',
+    description: 'Small study circles helping every child grow in reading, writing, and faith.',
+    image: childrenLearningClass
+  },
+  {
+    id: 'mem-13',
+    title: 'Reading Corner Adventures',
+    category: 'Class Learning',
+    date: 'March 2026',
+    photographer: 'Teacher Martha',
+    description: 'Children discovering new stories and Bible lessons in the reading corner.',
+    image: kidsReading
+  },
+  {
+    id: 'mem-14',
+    title: 'Smiles After Worship',
+    category: 'Events',
+    date: 'April 2026',
+    photographer: 'Pastor Yosef',
+    description: 'Happy students and teachers sharing smiles after a joyful Sunday service.',
+    image: schoolKidsSmiling,
+    pinned: true
+  },
+  {
+    id: 'mem-15',
+    title: 'Walk of Faith to Sunday School',
+    category: 'Events',
+    date: 'May 2026',
+    photographer: 'Media Team',
+    description: 'Children walking together with excitement for another morning of worship and learning.',
+    image: africaKidsSchool
   }
 ];
 
