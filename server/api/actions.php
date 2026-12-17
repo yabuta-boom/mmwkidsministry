@@ -213,12 +213,36 @@ try {
 
         case 'membership_request_add': {
             $item = mmw_action_item($body);
+            $email = strtolower(trim((string)($item['email'] ?? '')));
+            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Please enter a valid email address.']);
+            }
+            $password = (string)($body['password'] ?? ($item['password'] ?? ''));
+            $passwordLength = mmw_text_length($password);
+            if ($passwordLength < 8 || $passwordLength > 200) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Password must be at least 8 characters.']);
+            }
+            $config = mmw_config();
+            $adminEmail = strtolower(trim((string)($config['admin_email'] ?? '')));
+            if ($adminEmail !== '' && hash_equals($adminEmail, $email)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'This email cannot be used for a member account.']);
+            }
+            foreach (mmw_collection_all('membership_requests') as $existing) {
+                if (strtolower(trim((string)($existing['email'] ?? ''))) === $email) {
+                    mmw_json_response(422, ['ok' => false, 'error' => 'An account with this email already exists. Please sign in.']);
+                }
+            }
+            $check = mmw_db()->prepare('SELECT member_id FROM member_accounts WHERE email = :email LIMIT 1');
+            $check->execute([':email' => $email]);
+            if ($check->fetchColumn() !== false) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'An account with this email already exists. Please sign in.']);
+            }
             $record = [
                 'id' => mmw_action_text($item, 'id', 120),
                 'memberType' => mmw_action_enum($item, 'memberType', ['person', 'organization'], 'person'),
                 'name' => mmw_action_text($item, 'name', 160, true),
                 'phone' => mmw_action_text($item, 'phone', 60, true),
-                'email' => mmw_action_optional_text($item, 'email', 180),
+                'email' => $email,
                 'amount' => mmw_action_number($item, 'amount'),
                 'monthlyPledge' => mmw_action_number($item, 'amount'),
                 'currency' => mmw_action_enum($item, 'currency', ['ETB', 'USD'], 'ETB'),
@@ -230,45 +254,73 @@ try {
                 'status' => 'new',
                 'givingLog' => [],
             ];
-            if ($record['email'] === null) {
-                unset($record['email']);
-            } elseif (!filter_var($record['email'], FILTER_VALIDATE_EMAIL)) {
-                mmw_json_response(422, ['ok' => false, 'error' => 'Please enter a valid email address.']);
-            }
             $saved = mmw_collection_insert('membership_requests', $record, true, null, true);
+            try {
+                $stmt = mmw_db()->prepare(
+                    'INSERT INTO member_accounts (member_id, email, password_hash) VALUES (:member_id, :email, :password_hash)'
+                );
+                $stmt->execute([
+                    ':member_id' => $saved['id'],
+                    ':email' => $email,
+                    ':password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                ]);
+            } catch (Throwable $e) {
+                mmw_collection_delete('membership_requests', $saved['id']);
+                throw $e;
+            }
             mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
         }
 
         case 'member_login': {
             $email = strtolower(trim((string)($body['email'] ?? '')));
-            $phone = mmw_normalize_phone((string)($body['phone'] ?? ''));
-            if ($email === '' || $phone === '') {
-                mmw_json_response(422, ['ok' => false, 'error' => 'Email and phone are required.']);
+            $password = (string)($body['password'] ?? '');
+            if ($email === '' || $password === '') {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Email and password are required.']);
             }
-            $match = null;
-            foreach (mmw_collection_all('membership_requests') as $request) {
-                $requestEmail = strtolower(trim((string)($request['email'] ?? '')));
-                if ($requestEmail !== $email) {
-                    continue;
+
+            // Admin signs in through the same form. Do not show a separate admin login.
+            $config = mmw_config();
+            $adminEmail = strtolower(trim((string)($config['admin_email'] ?? '')));
+            $adminHash = (string)($config['admin_password_hash'] ?? '');
+            if ($adminEmail !== '' && $adminHash !== '' && hash_equals($adminEmail, $email) && password_verify($password, $adminHash)) {
+                mmw_start_session();
+                session_regenerate_id(true);
+                unset($_SESSION['mmw_member_id'], $_SESSION['mmw_member_last_seen']);
+                $_SESSION['mmw_admin_authenticated'] = true;
+                $_SESSION['mmw_admin_email'] = $adminEmail;
+                $_SESSION['mmw_admin_last_seen'] = time();
+                try {
+                    mmw_sync_admin_user($config, $_SERVER['REMOTE_ADDR'] ?? null);
+                } catch (Throwable $e) {
+                    error_log('MMW admin database sync failed: ' . $e->getMessage());
                 }
-                if (mmw_normalize_phone((string)($request['phone'] ?? '')) === $phone) {
-                    $match = $request;
-                    break;
-                }
+                mmw_json_response(200, ['ok' => true, 'role' => 'admin', 'email' => $adminEmail]);
             }
-            if ($match === null) {
-                usleep(250000);
-                mmw_json_response(401, ['ok' => false, 'error' => 'No member account matches that email and phone.']);
+
+            $stmt = mmw_db()->prepare('SELECT member_id, password_hash FROM member_accounts WHERE email = :email LIMIT 1');
+            $stmt->execute([':email' => $email]);
+            $account = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($account) || !password_verify($password, (string)$account['password_hash'])) {
+                usleep(300000);
+                mmw_json_response(401, ['ok' => false, 'error' => 'Invalid email or password.']);
             }
-            $memberId = (string)($match['id'] ?? '');
-            if (!mmw_store_valid_id($memberId)) {
-                mmw_json_response(401, ['ok' => false, 'error' => 'Member account is invalid.']);
+            $memberId = (string)$account['member_id'];
+            $match = mmw_collection_find('membership_requests', $memberId);
+            if (!mmw_store_valid_id($memberId) || $match === null) {
+                mmw_json_response(401, ['ok' => false, 'error' => 'Invalid email or password.']);
             }
             mmw_start_session();
             session_regenerate_id(true);
+            unset($_SESSION['mmw_admin_authenticated'], $_SESSION['mmw_admin_email'], $_SESSION['mmw_admin_last_seen']);
             $_SESSION['mmw_member_id'] = $memberId;
             $_SESSION['mmw_member_last_seen'] = time();
-            mmw_json_response(200, ['ok' => true, 'member' => $match]);
+            try {
+                $touch = mmw_db()->prepare('UPDATE member_accounts SET last_login_at = NOW() WHERE member_id = :member_id');
+                $touch->execute([':member_id' => $memberId]);
+            } catch (Throwable $e) {
+                error_log('MMW member login update failed: ' . $e->getMessage());
+            }
+            mmw_json_response(200, ['ok' => true, 'role' => 'member', 'member' => $match]);
         }
 
         case 'member_giving': {

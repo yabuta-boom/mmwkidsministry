@@ -16,8 +16,8 @@ import churchLogo from '../assets/images/efgbc_logo_1637868677.png';
 interface MembershipPortalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdminLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  onSubmitRequest: (request: MembershipRequest) => void;
+  onAdminLogin: () => Promise<{ ok: boolean; error?: string }>;
+  onSubmitRequest: (request: MembershipRequest, password: string) => Promise<{ ok: boolean; error?: string }>;
   onMemberRequestUpdated?: (request: MembershipRequest) => void;
 }
 
@@ -148,12 +148,10 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
   const am = language === 'am';
 
   const [portalMode, setPortalMode] = useState<'join' | 'login'>('join');
-  const [loginRole, setLoginRole] = useState<'member' | 'admin'>('member');
   const [loggedInMember, setLoggedInMember] = useState<MembershipRequest | null>(null);
   const [loginEmailInput, setLoginEmailInput] = useState('');
-  const [loginPhoneInput, setLoginPhoneInput] = useState('');
-  const [loginDial, setLoginDial] = useState<string>(() => detectDefaultDial());
-  const [showLoginPhone, setShowLoginPhone] = useState(false);
+  const [loginPasswordInput, setLoginPasswordInput] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState(false);
   const [loginErrorMessage, setLoginErrorMessage] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -162,6 +160,12 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneDial, setPhoneDial] = useState<string>(() => detectDefaultDial());
+  const [memberPassword, setMemberPassword] = useState('');
+  const [memberConfirmPassword, setMemberConfirmPassword] = useState('');
+  const [showMemberPassword, setShowMemberPassword] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitLoading, setSubmitLoading] = useState(false);
 
   useLockBodyScroll(isOpen);
 
@@ -187,10 +191,10 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
   useEffect(() => {
     if (isOpen) {
       setPortalMode('join');
-      setLoginRole('member');
       setLoggedInMember(null);
       setLoginEmailInput('');
-      setLoginPhoneInput('');
+      setLoginPasswordInput('');
+      setShowLoginPassword(false);
       setLoginError(false);
       setLoginErrorMessage(null);
       setLoginLoading(false);
@@ -199,6 +203,12 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
       setName('');
       setPhone('');
       setEmail('');
+      setMemberPassword('');
+      setMemberConfirmPassword('');
+      setShowMemberPassword(false);
+      setFormError(null);
+      setSubmitError(null);
+      setSubmitLoading(false);
       setCurrency('ETB');
       setAmount('');
       setFrequency('monthly');
@@ -252,24 +262,20 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
 
   const handleSubmitForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
-    setStep(2);
-  };
-
-  // Reduce a phone to bare digits with any international prefix removed, so
-  // "+251 91…" / "091…" / "25191…" all compare equal.
-  const normalizePhone = (p: string) => {
-    let digits = p.trim().replace(/[^\d]/g, '');
-    if (digits.startsWith('00')) digits = digits.slice(2);
-    if (digits.startsWith('0')) digits = digits.slice(1);
-    const dial = new Set(PHONE_CODES.map((c) => c.code));
-    for (const code of PHONE_CODES.map((c) => c.code).sort((a, b) => b.length - a.length)) {
-      if (dial.has(code) && digits.startsWith(code) && digits.length > code.length) {
-        digits = digits.slice(code.length);
-        break;
-      }
+    setFormError(null);
+    if (!name.trim() || !phone.trim() || !email.trim()) {
+      setFormError(am ? 'እባክዎ ሁሉንም አስፈላጊ መረጃዎች ይሙሉ።' : 'Please fill in all required fields.');
+      return;
     }
-    return digits;
+    if (memberPassword.length < 8) {
+      setFormError(am ? 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።' : 'Password must be at least 8 characters.');
+      return;
+    }
+    if (memberPassword !== memberConfirmPassword) {
+      setFormError(am ? 'የይለፍ ቃሎቹ አይመሳሰሉም።' : 'Passwords do not match.');
+      return;
+    }
+    setStep(2);
   };
 
   const clearLoginError = () => {
@@ -280,62 +286,41 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
   const handleMemberLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     clearLoginError();
-
-    if (loginRole === 'admin') {
-      const email = loginEmailInput.trim();
-      if (!email || !loginPhoneInput) {
-        setLoginError(true);
-        setLoginErrorMessage(
-          am ? 'እባክዎ የአስተዳዳሪ ኢሜይልና የይለፍ ቃል ያስገቡ።' : 'Please enter your admin email and password.'
-        );
-        return;
-      }
-      setLoginLoading(true);
-      try {
-        const result = await onAdminLogin(email, loginPhoneInput);
-        if (result.ok) {
-          setLoginError(false);
-          setLoginErrorMessage(null);
-        } else {
-          setLoginError(true);
-          setLoginErrorMessage(
-            result.error || (am
-              ? 'የአስተዳዳሪ ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።'
-              : 'Incorrect administrator email or password. Please try again.')
-          );
-        }
-      } finally {
-        setLoginLoading(false);
-      }
-      return;
-    }
-
     const emailNorm = loginEmailInput.trim().toLowerCase();
-    if (!emailNorm || !loginPhoneInput.trim()) {
+    if (!emailNorm || !loginPasswordInput) {
       setLoginError(true);
-      setLoginErrorMessage(am ? 'Please enter your account email and phone.' : 'Please enter your account email and phone.');
+      setLoginErrorMessage(am ? 'ኢሜይልና የይለፍ ቃል ያስገቡ።' : 'Please enter your email and password.');
       return;
     }
     setLoginLoading(true);
     try {
-      const result = await loginMember(emailNorm, loginPhoneInput.trim());
-      if (result.ok && result.member) {
+      const result = await loginMember(emailNorm, loginPasswordInput);
+      if (result.ok && result.role === 'admin') {
+        const adminResult = await onAdminLogin();
+        if (!adminResult.ok) {
+          setLoginError(true);
+          setLoginErrorMessage(adminResult.error || (am ? 'ዳሽቦርዱን መክፈት አልተቻለም። እባክዎ እንደገና ይሞክሩ።' : 'Unable to open the dashboard. Please try again.'));
+        } else {
+          setLoginError(false);
+          setLoginErrorMessage(null);
+        }
+      } else if (result.ok && result.member) {
         setLoggedInMember(result.member);
         setLoginError(false);
         setLoginErrorMessage(null);
       } else {
         setLoginError(true);
-        setLoginErrorMessage(result.error || (am
-          ? 'The email or phone number could not be verified.'
-          : 'Email or phone number not recognized. Use the email and phone number you registered with.'));
+        setLoginErrorMessage(result.error || (am ? 'ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።' : 'Invalid email or password. Please try again.'));
       }
     } finally {
       setLoginLoading(false);
     }
   };
 
-  const handleDone = () => {
-    if (!screenshot) return;
+  const handleDone = async () => {
+    if (!screenshot || submitLoading) return;
+    setSubmitError(null);
+    setSubmitLoading(true);
     const digits = phone.trim().replace(/[\s\-().]/g, '');
     const intlPhone = `+${phoneDial}${digits.replace(/^0/, '')}`;
     const request: MembershipRequest = {
@@ -343,7 +328,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
       memberType,
       name: name.trim(),
       phone: intlPhone,
-      email: email.trim() || undefined,
+      email: email.trim().toLowerCase(),
       amount: parseFloat(amount) || 0,
       monthlyPledge: parseFloat(amount) || 0,
       currency,
@@ -355,8 +340,16 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
       status: 'new',
       givingLog: [],
     };
-    onSubmitRequest(request);
-    setStep(3);
+    try {
+      const result = await onSubmitRequest(request, memberPassword);
+      if (!result.ok) {
+        setSubmitError(result.error || 'Unable to submit your membership request. Please try again.');
+        return;
+      }
+      setStep(3);
+    } finally {
+      setSubmitLoading(false);
+    }
   };
 
   // Records this cycle's gift on the member's own record. A screenshot is required.
@@ -635,7 +628,8 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                       setLoggedInMember(null);
                       void logoutMember();
                       setLoginEmailInput('');
-                      setLoginPhoneInput('');
+                      setLoginPasswordInput('');
+                      setShowLoginPassword(false);
                       setLoginError(false);
                       setLoginErrorMessage(null);
                       setPortalMode('login');
@@ -686,45 +680,14 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                   <div className="text-center space-y-1.5">
                     <h3 className="text-xl font-extrabold text-slate-900">{am ? 'መግቢያ' : 'Sign In'}</h3>
                     <p className="text-sm text-slate-500 font-medium">
-                      {loginRole === 'admin'
-                        ? (am ? 'የቤተክርስቲያን አስተዳዳሪ መግቢያ።' : 'Church administrator sign in.')
-                        : (am ? 'በተመዘገቡበት ኢሜይልና ስልክ ቁጥር ይግቡ።' : 'Sign in with the email and phone number you registered with.')}
+                      {am ? 'በኢሜይልና በይለፍ ቃልዎ ይግቡ።' : 'Sign in with your email and password.'}
                     </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label={am ? 'የመግቢያ ዓይነት' : 'Sign-in type'}>
-                    <button
-                      type="button"
-                      onClick={() => { setLoginRole('member'); clearLoginError(); }}
-                      aria-pressed={loginRole === 'member'}
-                      className={`min-h-11 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
-                        loginRole === 'member'
-                          ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-                          : 'text-slate-500 hover:text-slate-700 border border-transparent'
-                      }`}
-                    >
-                      {am ? 'አባል' : 'Member'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setLoginRole('admin'); clearLoginError(); }}
-                      aria-pressed={loginRole === 'admin'}
-                      className={`min-h-11 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
-                        loginRole === 'admin'
-                          ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-                          : 'text-slate-500 hover:text-slate-700 border border-transparent'
-                      }`}
-                    >
-                      {am ? 'አስተዳዳሪ' : 'Admin'}
-                    </button>
                   </div>
 
                   <form onSubmit={handleMemberLogin} className="card p-6 space-y-4">
                     <div>
                       <label htmlFor="member-login-email" className="label">
-                        {loginRole === 'admin'
-                          ? (am ? 'የአስተዳዳሪ ኢሜይል' : 'Admin Email')
-                          : (am ? 'ኢሜይል አድራሻ' : 'Email Address')} *
+                        {am ? 'ኢሜይል አድራሻ' : 'Email Address'} *
                       </label>
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -734,80 +697,41 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                           required
                           value={loginEmailInput}
                           onChange={(e) => { setLoginEmailInput(e.target.value); clearLoginError(); }}
-                          placeholder={loginRole === 'admin' ? 'admin@mmwnextgen.com' : 'you@example.com'}
+                          placeholder="you@example.com"
                           autoComplete="email"
                           className="input pl-10"
                         />
                       </div>
                     </div>
 
-                    {loginRole === 'admin' ? (
-                      <div>
-                        <label htmlFor="member-login-password" className="label">{am ? 'የይለፍ ቃል' : 'Password'} *</label>
-                        <div className="relative">
-                          <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                          <input
-                            id="member-login-password"
-                            type={showLoginPhone ? 'text' : 'password'}
-                            required
-                            value={loginPhoneInput}
-                            onChange={(e) => { setLoginPhoneInput(e.target.value); clearLoginError(); }}
-                            placeholder={am ? 'የይለፍ ቃልዎን ያስገቡ' : 'Enter your password'}
-                            autoComplete="current-password"
-                            className="input pl-10 pr-11"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowLoginPhone((s) => !s)}
-                            aria-label={showLoginPhone ? (am ? 'የይለፍ ቃሉን ደብቅ' : 'Hide password') : (am ? 'የይለፍ ቃሉን አሳይ' : 'Show password')}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                          >
-                            {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                          </button>
-                        </div>
+                    <div>
+                      <label htmlFor="member-login-password" className="label">{am ? 'የይለፍ ቃል' : 'Password'} *</label>
+                      <div className="relative">
+                        <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                        <input
+                          id="member-login-password"
+                          type={showLoginPassword ? 'text' : 'password'}
+                          required
+                          value={loginPasswordInput}
+                          onChange={(e) => { setLoginPasswordInput(e.target.value); clearLoginError(); }}
+                          placeholder={am ? 'የይለፍ ቃልዎን ያስገቡ' : 'Enter your password'}
+                          autoComplete="current-password"
+                          className="input pl-10 pr-11"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowLoginPassword((s) => !s)}
+                          aria-label={showLoginPassword ? (am ? 'የይለፍ ቃሉን ደብቅ' : 'Hide password') : (am ? 'የይለፍ ቃሉን አሳይ' : 'Show password')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                        >
+                          {showLoginPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                        </button>
                       </div>
-                    ) : (
-                      <div>
-                        <label htmlFor="member-login-phone" className="label">{am ? 'ስልክ ቁጥር' : 'Phone Number'} *</label>
-                        <div className="flex gap-2">
-                          <DialCodePicker value={loginDial} onChange={setLoginDial} am={am} />
-                          <div className="relative flex-1 min-w-0">
-                            <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                            <input
-                              id="member-login-phone"
-                              type={showLoginPhone ? 'text' : 'password'}
-                              required
-                              value={loginPhoneInput}
-                              onChange={(e) => { setLoginPhoneInput(e.target.value); clearLoginError(); }}
-                              placeholder={am ? '9 10 000 000' : '910 000 000'}
-                              autoComplete="tel"
-                              className="input pl-10 pr-11"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowLoginPhone((s) => !s)}
-                              aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                            >
-                              {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-slate-400 font-medium mt-1">
-                          {am ? 'የተመዘገቡበት ስልክ ቁጥርዎን ያስገቡ።' : 'Enter the phone number you registered with.'}
-                        </p>
-                      </div>
-                    )}
+                    </div>
 
                     {(loginError || loginErrorMessage) && (
                       <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
-                        {loginErrorMessage || (loginRole === 'admin'
-                          ? (am
-                              ? 'የአስተዳዳሪ ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም። እባክዎ የአስተዳዳሪ ኢሜይልና የይለፍ ቃል ያረጋግጡ።'
-                              : 'Incorrect administrator email or password. Please check the admin email and password and try again.')
-                          : (am
-                              ? 'ኢሜይል ወይም ስልክ ቁጥር አልታወቀም። የተመዘገቡበትን ኢሜይልና ስልክ ቁጥር ይጠቀሙ።'
-                              : 'Email or phone number not recognized. Use the email and phone number you registered with.'))}
+                        {loginErrorMessage || (am ? 'ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።' : 'Invalid email or password. Please try again.')}
                       </div>
                     )}
 
@@ -819,9 +743,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                       {loginLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                       {loginLoading
                         ? (am ? 'በመግባት ላይ...' : 'Signing In...')
-                        : loginRole === 'admin'
-                          ? (am ? 'ወደ አስተዳዳሪ ዳሽቦርድ ግባ' : 'Sign In to Admin Dashboard')
-                          : (am ? 'ግባ' : 'Sign In')}
+                        : (am ? 'ግባ' : 'Sign In')}
                     </button>
                   </form>
 
@@ -1005,14 +927,22 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                 )}
               </div>
 
+              {submitError && (
+                <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
+                  {submitError}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleDone}
-                disabled={!screenshot}
+                disabled={!screenshot || submitLoading}
                 className="btn btn-lg btn-primary w-full rounded-xl whitespace-normal disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                {am ? 'ጨርሻለሁ — ለግሻለሁ፣ አባል ነኝ' : "Done — I've Donated & I'm a Member"}
+                {submitLoading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />}
+                {submitLoading
+                  ? (am ? 'በመላክ ላይ...' : 'Submitting...')
+                  : (am ? 'ጨርሻለሁ — ለግሻለሁ፣ አባል ነኝ' : "Done — I've Donated & I'm a Member")}
               </button>
             </div>
           ) : (
@@ -1116,6 +1046,65 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                   />
                 </div>
               </div>
+
+              {/* Create Password */}
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="member-password" className="label">
+                    {am ? 'የይለፍ ቃል ይፍጠሩ' : 'Create Password'} *
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <input
+                      id="member-password"
+                      type={showMemberPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={memberPassword}
+                      onChange={(e) => { setMemberPassword(e.target.value); setFormError(null); }}
+                      placeholder={am ? 'ቢያንስ 8 ቁምፊዎች' : 'At least 8 characters'}
+                      autoComplete="new-password"
+                      className="input pl-10 pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowMemberPassword((s) => !s)}
+                      aria-label={showMemberPassword ? (am ? 'የይለፍ ቃሉን ደብቅ' : 'Hide password') : (am ? 'የይለፍ ቃሉን አሳይ' : 'Show password')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    >
+                      {showMemberPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="member-confirm-password" className="label">
+                    {am ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm Password'} *
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <input
+                      id="member-confirm-password"
+                      type={showMemberPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={memberConfirmPassword}
+                      onChange={(e) => { setMemberConfirmPassword(e.target.value); setFormError(null); }}
+                      placeholder={am ? 'የይለፍ ቃሉን እንደገና ያስገቡ' : 'Re-enter your password'}
+                      autoComplete="new-password"
+                      className="input pl-10"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-400 font-medium">
+                  {am ? 'ይህን ኢሜይልና የይለፍ ቃል ተጠቅመው በኋላ መግባት ይችላሉ።' : 'You will use this email and password to sign in later.'}
+                </p>
+              </div>
+
+              {formError && (
+                <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
+                  {formError}
+                </div>
+              )}
 
               {/* Custom Amount (small currency filter above the input) */}
               <div>

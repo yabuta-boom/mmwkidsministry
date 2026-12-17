@@ -40,29 +40,6 @@ export async function getAdminSession(): Promise<AdminSession> {
   }
 }
 
-export async function loginAdmin(email: string, password: string): Promise<AuthResult> {
-  try {
-    const res = await fetch(`${API_BASE}/api/admin/login.php`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await readJson(res);
-    if (res.ok && data && data.ok === true) {
-      return { ok: true, email: typeof data.email === 'string' ? data.email : email };
-    }
-    return {
-      ok: false,
-      error: data && typeof data.error === 'string'
-        ? data.error
-        : 'Unable to sign in. Please try again.',
-    };
-  } catch {
-    return { ok: false, error: 'Network error. Please check your connection and try again.' };
-  }
-}
-
 export async function logoutAdmin(): Promise<void> {
   try {
     await fetch(`${API_BASE}/api/admin/logout.php`, {
@@ -144,6 +121,8 @@ export interface ActionResponse {
   count?: number;
   deleted?: boolean;
   value?: boolean;
+  role?: 'admin' | 'member';
+  email?: string;
   member?: MembershipRequest;
 }
 
@@ -228,8 +207,8 @@ export async function apiAction(action: string, payload: Record<string, unknown>
   }
 }
 
-export async function loginMember(email: string, phone: string): Promise<ActionResponse> {
-  return apiAction('member_login', { email, phone });
+export async function loginMember(email: string, password: string): Promise<ActionResponse> {
+  return apiAction('member_login', { email, password });
 }
 
 export async function submitMemberGiving(cycleKey: string, amount: number, screenshot: string): Promise<ActionResponse> {

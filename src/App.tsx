@@ -20,7 +20,7 @@ import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, loginAdmin, logoutAdmin, type AdminData, type PublicData } from './api';
+import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, type AdminData, type PublicData } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
 
@@ -143,16 +143,12 @@ export default function App() {
     };
   }, [isAdminOpen]);
 
-  const handleAdminLogin = async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
-    const result = await loginAdmin(email, password);
-    if (!result.ok) {
-      return { ok: false, error: result.error };
-    }
+  const handleAdminLogin = async (): Promise<{ ok: boolean; error?: string }> => {
     const session = await getAdminSession();
     if (!session.authenticated) {
       return { ok: false, error: 'Could not verify the admin session. Please try again.' };
     }
-    setAdminSessionEmail(session.email || result.email || email);
+    setAdminSessionEmail(session.email || 'admin');
     await loadAdminData();
     setIsMembershipOpen(false);
     setIsAdminOpen(true);
@@ -288,16 +284,17 @@ export default function App() {
   };
 
   // --- MEMBERSHIP REQUEST HANDLERS ---
-  const handleAddMembershipRequest = (request: MembershipRequest) => {
-    setMembershipRequests((prev) => [request, ...prev]);
-    void apiAction('membership_request_add', { item: request }).then((result) => {
-      if (!result.ok) {
-        setMembershipRequests((prev) => prev.filter((r) => r.id !== request.id));
-        console.error(result.error || 'Unable to submit membership request.');
-      } else if (result.id && result.id !== request.id) {
-        setMembershipRequests((prev) => prev.map((r) => (r.id === request.id ? { ...r, id: result.id as string } : r)));
-      }
-    });
+  const handleAddMembershipRequest = async (
+    request: MembershipRequest,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const result = await apiAction('membership_request_add', { item: request, password });
+    if (!result.ok) {
+      return { ok: false, error: result.error || 'Unable to submit membership request.' };
+    }
+    const saved = result.id && result.id !== request.id ? { ...request, id: result.id as string } : request;
+    setMembershipRequests((prev) => [saved, ...prev]);
+    return { ok: true };
   };
 
   const handleUpdateMembershipRequest = (updatedRequest: MembershipRequest) => {
