@@ -31,6 +31,19 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   KEY idx_contact_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS member_activity (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  member_id VARCHAR(120) NOT NULL DEFAULT '',
+  email VARCHAR(190) NOT NULL DEFAULT '',
+  name VARCHAR(160) NOT NULL DEFAULT '',
+  event_type ENUM('signup', 'login') NOT NULL DEFAULT 'login',
+  ip_address VARCHAR(45) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_member_activity_created (created_at),
+  KEY idx_member_activity_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS site_meta (
   meta_key VARCHAR(100) NOT NULL,
   meta_value LONGTEXT NOT NULL,

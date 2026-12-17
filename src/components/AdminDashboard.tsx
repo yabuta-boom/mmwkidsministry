@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense } from '../types';
+import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense, ContactMessage, MemberActivity } from '../types';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
@@ -24,7 +24,8 @@ import {
   Baby, ScrollText, PhoneCall, Music2, Armchair,
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
   Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame,
-  Wallet, ReceiptText, MinusCircle
+  Wallet, ReceiptText, MinusCircle,
+  Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock
 } from 'lucide-react';
 import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, 
 christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
@@ -60,8 +61,19 @@ interface AdminDashboardProps {
   prayers?: PrayerPost[];
   onUpdatePrayer?: (prayer: PrayerPost) => void;
   onDeletePrayer?: (id: string) => void;
+  // Inbox: contact messages and member signup/login activity
+  contactMessages?: ContactMessage[];
+  memberActivity?: MemberActivity[];
+  onReplyContactMessage?: (id: number, subject: string, message: string) => Promise<{ ok: boolean; error?: string }>;
+  onRefreshAdminData?: () => Promise<boolean>;
   // Navigation callback
   onNavigateTab?: (tab: string) => void;
+}
+
+function inboxDateLabel(value: string): string {
+  const iso = String(value || '').includes('T') ? String(value) : String(value || '').replace(' ', 'T');
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? String(value || '') : date.toLocaleString();
 }
 
 
@@ -266,14 +278,27 @@ export default function AdminDashboard({
   prayers = [],
   onUpdatePrayer,
   onDeletePrayer,
+  contactMessages = [],
+  memberActivity = [],
+  onReplyContactMessage,
+  onRefreshAdminData,
   onNavigateTab
 }: AdminDashboardProps) {
   const { language } = useLanguage();
   const am = language === 'am';
 
   // Active Tab
-  type TabType = 'overview' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'settings';
+  type TabType = 'overview' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'inbox' | 'settings';
   const [activeTab, setActiveTab] = useState<TabType>('overview');
+
+  // Inbox state
+  const [inboxSection, setInboxSection] = useState<'messages' | 'activity'>('messages');
+  const [replyToId, setReplyToId] = useState<number | null>(null);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyBody, setReplyBody] = useState('');
+  const [replySending, setReplySending] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [inboxRefreshing, setInboxRefreshing] = useState(false);
 
   // Expense form state
   const [expenseTitle, setExpenseTitle] = useState('');
@@ -1056,6 +1081,49 @@ export default function AdminDashboard({
 
   const headerInput = 'input input-sm';
 
+  const openReplyForm = (msg: ContactMessage) => {
+    setReplyToId(msg.id);
+    setReplySubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your message to MMW NextGen');
+    setReplyBody('');
+    setReplyError(null);
+  };
+
+  const sendInboxReply = async (msg: ContactMessage) => {
+    if (replySending) return;
+    const subject = replySubject.trim();
+    const body = replyBody.trim();
+    if (!subject || !body) {
+      setReplyError(am ? 'ርዕስና መልእክት ያስገቡ።' : 'Please enter a subject and a reply message.');
+      return;
+    }
+    setReplySending(true);
+    setReplyError(null);
+    try {
+      const result = await onReplyContactMessage?.(msg.id, subject, body);
+      if (!result || !result.ok) {
+        setReplyError(result?.error || (am ? 'መልእክቱን መላክ አልተቻለም።' : 'Unable to send the reply.'));
+        return;
+      }
+      setReplyToId(null);
+      setReplySubject('');
+      setReplyBody('');
+      showFeedback(am ? `ምላሹ ወደ ${msg.email} ተልኳል።` : `Reply sent to ${msg.email}.`);
+    } finally {
+      setReplySending(false);
+    }
+  };
+
+  const refreshInbox = async () => {
+    if (!onRefreshAdminData || inboxRefreshing) return;
+    setInboxRefreshing(true);
+    try {
+      await onRefreshAdminData();
+      showFeedback(am ? 'መልእክት ሳጥኑ ተሰብስቧል።' : 'Inbox refreshed.');
+    } finally {
+      setInboxRefreshing(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 w-screen h-screen bg-slate-50 flex flex-col overflow-hidden text-left">
       <motion.div
@@ -1140,6 +1208,9 @@ export default function AdminDashboard({
                 </button>
                 <button onClick={() => setActiveTab('members')} className={tabBtn('members')}>
                   <Users className="w-4 h-4" aria-hidden="true" /> {am ? 'አባላት' : 'Members'} ({membershipRequests.length})
+                </button>
+                <button onClick={() => setActiveTab('inbox')} className={tabBtn('inbox')}>
+                  <Inbox className="w-4 h-4" aria-hidden="true" /> {am ? 'መልእክት ሳጥን' : 'Inbox'} ({contactMessages.length})
                 </button>
                 <button onClick={() => setActiveTab('settings')} className={tabBtn('settings')}>
                   <Settings className="w-4 h-4" aria-hidden="true" /> {am ? 'ቅንብሮች' : 'Settings'}
@@ -2092,6 +2163,201 @@ export default function AdminDashboard({
                           />
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: INBOX — contact messages, email replies, and member signup/login activity */}
+              {activeTab === 'inbox' && (
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                        <Inbox className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <h4 className="text-base font-black text-slate-900">{am ? 'መልእክት ሳጥን' : 'Inbox'}</h4>
+                        <p className="text-xs text-slate-500 font-medium">
+                          {am ? 'ከContact Us የመጡ መልእክቶችና የአባላት መግቢያ/ምዝገባ ዝርዝር።' : 'Contact Us messages and member signup/login activity.'}
+                        </p>
+                      </div>
+                    </div>
+                    {onRefreshAdminData && (
+                      <button
+                        type="button"
+                        onClick={refreshInbox}
+                        disabled={inboxRefreshing}
+                        className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                      >
+                        <RefreshCw className={`w-4 h-4 ${inboxRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                        {am ? 'አድስ' : 'Refresh'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInboxSection('messages')}
+                      className={`btn btn-sm min-h-11 rounded-xl ${inboxSection === 'messages' ? 'btn-primary' : 'btn-secondary'}`}
+                    >
+                      <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'የContact Us መልእክቶች' : 'Contact Messages'} ({contactMessages.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInboxSection('activity')}
+                      className={`btn btn-sm min-h-11 rounded-xl ${inboxSection === 'activity' ? 'btn-primary' : 'btn-secondary'}`}
+                    >
+                      <Bell className="w-4 h-4" aria-hidden="true" /> {am ? 'የአባላት እንቅስቃሴ' : 'Member Logins'} ({memberActivity.length})
+                    </button>
+                  </div>
+
+                  {inboxSection === 'messages' && (
+                    <div className="space-y-4">
+                      {contactMessages.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                          <Mail className="w-9 h-9 text-slate-300 mx-auto" aria-hidden="true" />
+                          <p className="text-sm font-semibold text-slate-500 mt-3">{am ? 'ገና የContact Us መልእክት የለም።' : 'No Contact Us messages yet.'}</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {contactMessages.map((msg) => {
+                            const replied = msg.status === 'replied';
+                            const canReply = !!msg.email && msg.email.trim() !== '';
+                            return (
+                              <div key={msg.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-black text-slate-900 text-sm">{msg.name}</span>
+                                      <span className={`badge !px-2 !py-0.5 text-[10px] font-black uppercase ${replied ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                                        {replied ? (am ? 'ተመልሷል' : 'Replied') : (am ? 'አዲስ' : 'New')}
+                                      </span>
+                                      {msg.email_sent ? (
+                                        <span className="text-[10px] font-bold text-emerald-600">{am ? 'ኢሜይል ተልኳል' : 'Email sent'}</span>
+                                      ) : null}
+                                    </div>
+                                    <p className="text-xs text-slate-500 font-medium break-all">
+                                      {canReply ? (
+                                        <a href={`mailto:${msg.email}`} className="text-indigo-600 hover:underline">{msg.email}</a>
+                                      ) : (
+                                        <span>{am ? 'ኢሜይል አልተሰጠም' : 'No email provided'}</span>
+                                      )}
+                                      {msg.phone ? <> · {msg.phone}</> : null}
+                                      <> · {inboxDateLabel(msg.created_at)}</>
+                                    </p>
+                                  </div>
+                                  <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 shrink-0">
+                                    <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
+                                  </span>
+                                </div>
+
+                                <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+                                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{am ? 'ርዕስ' : 'Subject'}</p>
+                                  <p className="text-sm font-bold text-slate-900 break-words">{msg.subject}</p>
+                                </div>
+
+                                <p className="text-sm text-slate-700 font-normal whitespace-pre-line break-words">{msg.message}</p>
+
+                                {canReply && (
+                                  <div className="space-y-2">
+                                    {replyToId === msg.id ? (
+                                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-3">
+                                        <div>
+                                          <label htmlFor={`reply-subject-${msg.id}`} className="label">{am ? 'ርዕስ' : 'Subject'}</label>
+                                          <input
+                                            id={`reply-subject-${msg.id}`}
+                                            type="text"
+                                            value={replySubject}
+                                            onChange={(e) => setReplySubject(e.target.value)}
+                                            className="input bg-white"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label htmlFor={`reply-body-${msg.id}`} className="label">{am ? 'ምላሽዎ' : 'Your Reply'}</label>
+                                          <textarea
+                                            id={`reply-body-${msg.id}`}
+                                            rows={4}
+                                            value={replyBody}
+                                            onChange={(e) => setReplyBody(e.target.value)}
+                                            placeholder={am ? 'ምላሽዎን እዚህ ይጻፉ...' : `Write your reply to ${msg.name}...`}
+                                            className="textarea bg-white"
+                                          />
+                                          <p className="text-[11px] text-slate-500 mt-1 font-medium">
+                                            {am ? `ይህ ኢሜይል ወደ ${msg.email} ይላካል።` : `This email will be sent to ${msg.email}.`}
+                                          </p>
+                                        </div>
+                                        {replyError && (
+                                          <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700">{replyError}</div>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => void sendInboxReply(msg)}
+                                            disabled={replySending}
+                                            className="btn btn-sm btn-primary rounded-xl min-h-11 disabled:opacity-60"
+                                          >
+                                            <Send className={`w-4 h-4 ${replySending ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                                            {replySending ? (am ? 'በመላክ ላይ...' : 'Sending...') : (am ? 'ምላሽ ላክ' : 'Send Reply')}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => { setReplyToId(null); setReplyError(null); }}
+                                            disabled={replySending}
+                                            className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                                          >
+                                            {am ? 'ሰርዝ' : 'Cancel'}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => openReplyForm(msg)}
+                                        className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                                      >
+                                        <Reply className="w-4 h-4" aria-hidden="true" /> {am ? 'መልስ ስጥ' : 'Reply'}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {inboxSection === 'activity' && (
+                    <div className="space-y-3">
+                      {memberActivity.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                          <Bell className="w-9 h-9 text-slate-300 mx-auto" aria-hidden="true" />
+                          <p className="text-sm font-semibold text-slate-500 mt-3">{am ? 'ገና የአባላት እንቅስቃሴ የለም።' : 'No member signups or logins yet.'}</p>
+                        </div>
+                      ) : (
+                        memberActivity.map((item) => (
+                          <div key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 flex items-start gap-3">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.event_type === 'signup' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}`}>
+                              {item.event_type === 'signup' ? <Users className="w-4 h-4" aria-hidden="true" /> : <KeyRound className="w-4 h-4" aria-hidden="true" />}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-black text-slate-900 text-sm">{item.name || item.email || 'Member'}</span>
+                                <span className={`badge !px-2 !py-0.5 text-[10px] font-black uppercase ${item.event_type === 'signup' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}`}>
+                                  {item.event_type === 'signup' ? (am ? 'ተመዝግቧል' : 'Signed up') : (am ? 'ገብቷል' : 'Logged in')}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500 font-medium break-all mt-0.5">
+                                {item.email ? <a href={`mailto:${item.email}`} className="text-indigo-600 hover:underline">{item.email}</a> : null}
+                                <> · {inboxDateLabel(item.created_at)}</>
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   )}
                 </div>

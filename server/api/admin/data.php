@@ -14,4 +14,12 @@ $totals = mmw_store_totals();
 $data['totalRaised'] = $totals['totalRaised'];
 $data['donorCount'] = $totals['donorCount'];
 
+$pdo = mmw_db();
+$data['contact_messages'] = $pdo->query(
+    'SELECT id, name, email, phone, subject, message, status, email_sent, created_at FROM contact_messages ORDER BY created_at DESC, id DESC LIMIT 500'
+)->fetchAll(PDO::FETCH_ASSOC);
+$data['member_activity'] = $pdo->query(
+    'SELECT id, member_id, email, name, event_type, created_at FROM member_activity ORDER BY created_at DESC, id DESC LIMIT 500'
+)->fetchAll(PDO::FETCH_ASSOC);
+
 mmw_json_response(200, $data);

@@ -80,6 +80,27 @@ export interface MembershipRequest {
   monthlyPledge?: number;
 }
 
+export interface ContactMessage {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'read' | 'replied' | 'archived';
+  email_sent?: number;
+  created_at: string;
+}
+
+export interface MemberActivity {
+  id: number;
+  member_id: string;
+  email: string;
+  name: string;
+  event_type: 'signup' | 'login';
+  created_at: string;
+}
+
 export interface ChildProfile {
   id: string;
   name: string;

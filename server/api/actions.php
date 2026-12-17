@@ -28,6 +28,7 @@ $adminActions = [
     'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin', 'memory_gallery_toggle_billboard',
     'children_gallery_add', 'children_gallery_update', 'children_gallery_delete',
     'children_gallery_toggle_pin', 'children_gallery_rename_event',
+    'contact_reply',
 ];
 
 if ($action === '') {
@@ -139,6 +140,24 @@ function mmw_action_admin_delete(string $collection, array $body): void
     }
     $deleted = mmw_collection_delete($collection, $id);
     mmw_json_response(200, ['ok' => true, 'deleted' => $deleted]);
+}
+
+function mmw_record_member_activity(string $memberId, string $email, string $name, string $type): void
+{
+    try {
+        $stmt = mmw_db()->prepare(
+            'INSERT INTO member_activity (member_id, email, name, event_type, ip_address) VALUES (:member_id, :email, :name, :event_type, :ip_address)'
+        );
+        $stmt->execute([
+            ':member_id' => $memberId,
+            ':email' => $email,
+            ':name' => $name,
+            ':event_type' => $type === 'signup' ? 'signup' : 'login',
+            ':ip_address' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+        ]);
+    } catch (Throwable $e) {
+        error_log('MMW member activity log failed: ' . $e->getMessage());
+    }
 }
 
 function mmw_action_admin_toggle(string $collection, string $field, array $body): void
@@ -268,6 +287,7 @@ try {
                 mmw_collection_delete('membership_requests', $saved['id']);
                 throw $e;
             }
+            mmw_record_member_activity($saved['id'], $email, $record['name'], 'signup');
             mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
         }
 
@@ -320,6 +340,7 @@ try {
             } catch (Throwable $e) {
                 error_log('MMW member login update failed: ' . $e->getMessage());
             }
+            mmw_record_member_activity($memberId, $email, (string)($match['name'] ?? ''), 'login');
             mmw_json_response(200, ['ok' => true, 'role' => 'member', 'member' => $match]);
         }
 
@@ -423,6 +444,42 @@ try {
             mmw_action_admin_delete('children_gallery', $body);
         case 'children_gallery_toggle_pin':
             mmw_action_admin_toggle('children_gallery', 'pinned', $body);
+        case 'contact_reply': {
+            $id = (int)($body['id'] ?? 0);
+            $subject = mmw_action_text($body, 'subject', 180, true);
+            $message = mmw_action_text($body, 'message', 5000, true);
+            if ($id <= 0) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid message id is required.']);
+            }
+            $pdo = mmw_db();
+            $stmt = $pdo->prepare('SELECT * FROM contact_messages WHERE id = :id LIMIT 1');
+            $stmt->execute([':id' => $id]);
+            $contact = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($contact)) {
+                mmw_json_response(404, ['ok' => false, 'error' => 'Message not found.']);
+            }
+            $to = trim((string)($contact['email'] ?? ''));
+            if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'This message has no email address to reply to.']);
+            }
+
+            require_once dirname(__DIR__, 2) . '/.mmw/mailer.php';
+            $config = mmw_config();
+            $replyTo = (string)($config['contact_to'] ?? ($config['admin_email'] ?? 'admin@mmwnextgen.com'));
+            $mailBody = "Hello " . trim((string)($contact['name'] ?? '')) . ",\n\n"
+                . $message
+                . "\n\n---\nYour original message:\n"
+                . (string)($contact['message'] ?? '');
+
+            [$sent, $smtpError] = mmw_smtp_send($config, $to, $subject, $mailBody, $replyTo);
+            if (!$sent) {
+                error_log('MMW contact reply mail failed: ' . $smtpError);
+                mmw_json_response(502, ['ok' => false, 'error' => 'The reply email could not be sent right now. Please try again.']);
+            }
+            $update = $pdo->prepare("UPDATE contact_messages SET status = 'replied' WHERE id = :id");
+            $update->execute([':id' => $id]);
+            mmw_json_response(200, ['ok' => true, 'id' => (string)$id, 'status' => 'replied']);
+        }
         case 'children_gallery_rename_event': {
             $oldEvent = mmw_action_text($body, 'oldEvent', 120, true);
             $newEvent = mmw_action_text($body, 'newEvent', 120, true);

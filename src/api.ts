@@ -87,7 +87,7 @@ export async function sendContactMessage(payload: ContactPayload): Promise<{ ok:
   }
 }
 
-import type { ChildProfile, Donation, Expense, MembershipRequest, PaymentProof, PrayerPost } from './types';
+import type { ChildProfile, ContactMessage, Donation, Expense, MemberActivity, MembershipRequest, PaymentProof, PrayerPost } from './types';
 import type { MemoryPhotoItem } from './memoryStore';
 import type { ChildrenMemoryPhoto } from './childrenGalleryStore';
 
@@ -111,6 +111,8 @@ export interface AdminData {
   children_gallery: ChildrenMemoryPhoto[];
   totalRaised: number;
   donorCount: number;
+  contact_messages: ContactMessage[];
+  member_activity: MemberActivity[];
 }
 
 export interface ActionResponse {
@@ -179,6 +181,8 @@ export async function fetchAdminData(): Promise<{ ok: boolean; data?: AdminData;
         children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
         totalRaised: Number(data.totalRaised) || 0,
         donorCount: Number(data.donorCount) || 0,
+        contact_messages: Array.isArray(data.contact_messages) ? data.contact_messages : [],
+        member_activity: Array.isArray(data.member_activity) ? data.member_activity : [],
       },
     };
   } catch {
@@ -213,6 +217,10 @@ export async function loginMember(email: string, password: string): Promise<Acti
 
 export async function submitMemberGiving(cycleKey: string, amount: number, screenshot: string): Promise<ActionResponse> {
   return apiAction('member_giving', { cycleKey, amount, screenshot });
+}
+
+export async function replyContactMessage(id: number, subject: string, message: string): Promise<ActionResponse> {
+  return apiAction('contact_reply', { id, subject, message });
 }
 
 export async function logoutMember(): Promise<void> {

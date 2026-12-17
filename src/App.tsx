@@ -17,10 +17,10 @@ const ContactPage = lazy(() => import('./components/ContactPage'));
 
 import { INITIAL_CHILDREN, INITIAL_PRAYERS, INITIAL_DONATIONS, INITIAL_MEMBERSHIP_REQUESTS } from './data';
 import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
-import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense } from './types';
+import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, ContactMessage, MemberActivity } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, type AdminData, type PublicData } from './api';
+import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, replyContactMessage, type AdminData, type PublicData } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
 
@@ -53,6 +53,8 @@ export default function App() {
   const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>(INITIAL_PAYMENT_PROOFS);
   const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>(INITIAL_MEMBERSHIP_REQUESTS);
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
+  const [memberActivity, setMemberActivity] = useState<MemberActivity[]>([]);
   const [adminDataLoaded, setAdminDataLoaded] = useState(false);
 
   // Membership & Admin state
@@ -77,6 +79,8 @@ export default function App() {
     setPaymentProofs(data.payment_proofs);
     setMembershipRequests(data.membership_requests);
     setExpenses(data.expenses);
+    setContactMessages(data.contact_messages || []);
+    setMemberActivity(data.member_activity || []);
     setTotalRaised(data.totalRaised);
     setDonorCount(data.donorCount);
     hydrateMemories(data.memory_gallery);
@@ -164,6 +168,8 @@ export default function App() {
     setPaymentProofs([]);
     setMembershipRequests([]);
     setExpenses([]);
+    setContactMessages([]);
+    setMemberActivity([]);
     const publicData = await fetchPublicData();
     if (publicData.ok && publicData.data) applyPublicData(publicData.data);
   };
@@ -306,6 +312,19 @@ export default function App() {
         console.error(result.error || 'Unable to update membership request.');
       }
     });
+  };
+
+  const handleReplyContactMessage = async (
+    id: number,
+    subject: string,
+    message: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const result = await replyContactMessage(id, subject, message);
+    if (!result.ok) {
+      return { ok: false, error: result.error || 'Unable to send the reply right now.' };
+    }
+    setContactMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status: 'replied' } : m)));
+    return { ok: true };
   };
 
   const handleMemberRequestUpdated = (updatedRequest: MembershipRequest) => {
@@ -609,6 +628,10 @@ export default function App() {
           prayers={prayers}
           onUpdatePrayer={handleUpdatePrayer}
           onDeletePrayer={handleDeletePrayer}
+          contactMessages={contactMessages}
+          memberActivity={memberActivity}
+          onReplyContactMessage={handleReplyContactMessage}
+          onRefreshAdminData={loadAdminData}
           onNavigateTab={(tab) => {
             setIsAdminOpen(false);
             setActiveTab(tab as any);
