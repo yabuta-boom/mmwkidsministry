@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Heart, Layers, Mail, User, Menu, X, Home, HandHeart, Images, ShieldCheck } from 'lucide-react';
+import { Heart, Layers, Mail, User, Menu, X, Home, HandHeart, ShieldCheck } from 'lucide-react';
 import { MemberUser } from '../types';
 import { useLanguage } from '../LanguageContext';
 import churchLogo from '../assets/images/efgbc_logo_1637868677.png';
 
-export type ActiveTab = 'home' | 'children' | 'more_details' | 'memories' | 'contact' | 'trust';
+export type ActiveTab = 'home' | 'children' | 'more_details' | 'contact' | 'trust';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -25,7 +25,6 @@ const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof Home }[] = [
 // Mobile drawer shows every destination so no section is unreachable on phones.
 const DRAWER_ITEMS: { id: ActiveTab; label: string; icon: typeof Home }[] = [
   ...NAV_ITEMS,
-  { id: 'memories', label: 'nav.memories', icon: Images },
   { id: 'trust', label: 'nav.trust', icon: ShieldCheck },
 ];
 

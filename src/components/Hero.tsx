@@ -100,7 +100,7 @@ export default function Hero({
       <div className="hidden sm:block absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-100/40 rounded-full blur-3xl pointer-events-none -mr-40 -mt-40" aria-hidden="true" />
       <div className="hidden sm:block absolute bottom-0 left-0 w-[400px] h-[400px] bg-amber-100/30 rounded-full blur-3xl pointer-events-none -ml-40 -mb-40" aria-hidden="true" />
 
-      <div className="container-app pt-6 sm:pt-14 pb-10 sm:pb-20">
+      <div className="container-app pt-4 sm:pt-10 pb-10 sm:pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-14 items-center">
 
           {/* Text Content */}

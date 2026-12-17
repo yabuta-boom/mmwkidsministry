@@ -39,7 +39,7 @@ export {
   africanChildren
 };
 
-// Plus Code for Meshualkia Full Gospel Church, Addis Ababa
+// Plus Code for Ethiopia Meshualkiya Full Gospel Believer Local Church, Addis Ababa
 export const CHURCH_PLUS_CODE = '2Q35+936';
 export const CHURCH_MAPS_URL = 'https://maps.app.goo.gl/Hpj46aRXYJ5knuV29';
 
@@ -64,7 +64,7 @@ export const CAMPAIGN_GOALS: Record<GoalType, CampaignGoal> = {
     title: 'Category 2: Kingdom Academy & Discipleship Camp Build',
     shortTitle: 'School & Camp Build',
     subtitle: 'Land purchase & construction of a high-standard Christian school and camp for our kids.',
-    description: 'Today’s secular schools make doctors who lack manners and ethics. Meshualkia Full Gospel is buying land and constructing a premier Christian Academy and Discipleship Camp for our kids, homeless youth, believers, and non-believers. We will raise doctors with godly manners, pastors who do not steal or take God’s credit, worship singers who do not show off, and preachers who preach Christ crucified and risen—raising soldiers of Christ with Peter’s bold faith, Paul’s kind heart, and Hannah’s unwavering trust in God!',
+    description: 'Today’s secular schools make doctors who lack manners and ethics. Ethiopia Meshualkiya Full Gospel Believer Local Church is buying land and constructing a premier Christian Academy and Discipleship Camp for our kids, homeless youth, believers, and non-believers. We will raise doctors with godly manners, pastors who do not steal or take God’s credit, worship singers who do not show off, and preachers who preach Christ crucified and risen—raising soldiers of Christ with Peter’s bold faith, Paul’s kind heart, and Hannah’s unwavering trust in God!',
     targetAmount: 85000,
     currentRaised: 34500,
     keyNeeds: [
@@ -91,8 +91,8 @@ export const CAMPAIGN_GOALS: Record<GoalType, CampaignGoal> = {
   },
   sunday_school: {
     id: 'sunday_school',
-    title: 'Category 4: Sunday School Ministry',
-    shortTitle: 'Sunday School',
+    title: 'Category 4: Kids and Teen Ministry',
+    shortTitle: 'Kids & Teens',
     subtitle: 'Supporting 100+ children in Addis Ababa with Christian education, school supplies and uniforms, and running a government-accredited academy.',
     description: 'Every Sunday more than 100 children gather at Meshualkia for Christian education. We support them with school supplies and uniforms, and we run a government-accredited academy so their education is recognised by the state.',
     targetAmount: 12000,
@@ -295,9 +295,9 @@ export const INITIAL_PRAYERS: PrayerPost[] = [
   {
     id: 'prayer-1',
     author: 'Yeabsira Mekbib',
-    location: 'Meshualkia Full Gospel',
-    message: 'We are so grateful for everyone standing with our MMW Sunday School. These 70-100 kids are the future of Meshualkia Full Gospel. May God bless every donor and prayer warrior!',
-    messageAm: 'ከኤምኤምደብሊው ሰንበት ትምህርት ቤታችን ጋር ለሚቆሙ ሁሉ እናመሰግናለን። እነዚህ 70-100 ህፃናት የመሿለኪያ ሙሉ ወንጌል የወደፊት ናቸው። እግዚአብሔር ሁሉንም ለጋሾችና የጸሎት ተዋጊዎችን ይባርክ!',
+    location: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
+    message: 'We are so grateful for everyone standing with our Ethiopia Meshualkiya Sunday School. These 70-100 kids are the future of Ethiopia Meshualkiya Full Gospel Believer Local Church. May God bless every donor and prayer warrior!',
+    messageAm: 'ከኢትዮጵያ መሿለኪያ ሰንበት ትምህርት ቤታችን ጋር ለሚቆሙ ሁሉ እናመሰግናለን። እነዚህ 70-100 ህፃናት የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የወደፊት ናቸው። እግዚአብሔር ሁሉንም ለጋሾችና የጸሎት ተዋጊዎችን ይባርክ!',
     timestamp: '2026-07-08T10:00:00Z',
     likes: 45,
     sticker: 'cross'
@@ -315,7 +315,7 @@ export const INITIAL_PRAYERS: PrayerPost[] = [
   {
     id: 'prayer-3',
     author: 'Sister Tsehai',
-    location: 'MMW Sunday School Teacher',
+    location: 'Ethiopia Meshualkiya Sunday School Teacher',
     message: 'Watching the kids sing every Sunday is my absolute joy. Helping maintain our classrooms and building a safe school means the world to us teachers at Meshualkia!',
     messageAm: 'በየእሁዱ ህፃናቱ ሲዘምሩ ማየት የእኔ ደስታ ነው። ክፍሎቻችንን እንዲጠበቁና ደህና ትምህርት ቤት እንዲገነባ ማገዝ ለእኛ መምህራን እጅግ ትልቅ ትርጉም አለው!',
     locationAm: 'የሰንበት ትምህርት ቤት መምህርት',
@@ -327,8 +327,8 @@ export const INITIAL_PRAYERS: PrayerPost[] = [
     id: 'prayer-4',
     author: 'David & Lydia',
     location: 'London, UK',
-    message: 'We sent our seed for the Christian school building fund. Let’s protect our kids and build a strong foundation of values at Meshualkia Full Gospel! Praying for the phase 1 rent targeting.',
-    messageAm: 'ለክርስቲያን ትምህርት ቤት ግንባታ ፈንድ ዘራችንን ልከናል። ህፃናቶቻችንን እንጠብቅ፤ በመሿለኪያ ሙሉ ወንጌል ጠንካራ የእሴት መሰረት እንገንባ! ለደረጃ 1 የመሬት ግዢ እየጸለይን ነው።',
+    message: 'We sent our seed for the Christian school building fund. Let’s protect our kids and build a strong foundation of values at Ethiopia Meshualkiya Full Gospel Believer Local Church! Praying for the phase 1 rent targeting.',
+    messageAm: 'ለክርስቲያን ትምህርት ቤት ግንባታ ፈንድ ዘራችንን ልከናል። ህፃናቶቻችንን እንጠብቅ፤ በኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ጠንካራ የእሴት መሰረት እንገንባ! ለደረጃ 1 የመሬት ግዢ እየጸለይን ነው።',
     timestamp: '2026-07-09T03:45:00Z',
     likes: 19,
     sticker: 'star'
@@ -359,7 +359,7 @@ export const INITIAL_DONATIONS: Donation[] = [
     name: 'Abenezer M.',
     amount: 200,
     goal: 'classroom_renovation',
-    message: 'For upgrading Sunday school chairs, study tables, and PCs right now at Meshualkia Full Gospel!',
+    message: 'For upgrading Sunday school chairs, study tables, and PCs right now at Ethiopia Meshualkiya Full Gospel Believer Local Church!',
     timestamp: '2026-07-09T02:30:00Z',
     isAnonymous: false
   }

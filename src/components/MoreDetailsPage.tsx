@@ -87,29 +87,6 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
       ]
     },
     {
-      id: 'sunday_school' as GoalType,
-      number: language === 'am' ? 'ምድብ 4' : 'Category 4',
-      title: language === 'am' ? 'የመሿለኪያ ሰንበት ትምህርት አገልግሎት' : 'Sunday School Ministry',
-      subtitle: language === 'am'
-        ? 'በአዲስ አበባ ከ100 በላይ ህፃናትን በክርስቲያናዊ ትምህርት፣ በትምህርት ቁሳቁስና ልብስ በመደገፍ እና የተወሰነ የመንግሥት አካዳሚ በመገንባት ላይ እንገኛለን።'
-        : 'Supporting 100+ children in Addis Ababa with Christian education, school supplies and uniforms, and running a government-accredited academy.',
-      icon: BookMarked,
-      color: 'emerald',
-      image: sundaySchoolHeroImg,
-      target: '$12,000 USD (1,200,000 ETB)',
-      highlights: language === 'am' ? [
-        'በአዲስ አበባ ከ100 በላይ ህፃናትን የክርስቲያናዊ ትምህርት በመስጠት',
-        'የትምህርት ቁሳቁሶችን በመስጠት',
-        'የትምህርት ልብሶችን በመዘጋጀት',
-        'የመንግሥት አካዳሚ ያለው አካዳሚ በመገንባት'
-      ] : [
-        'Christian education for 100+ children in Addis Ababa',
-        'School supplies and learning materials for every child',
-        'School uniforms prepared for every student',
-        'Running a government-accredited academy'
-      ]
-    },
-    {
       id: 'governance' as const,
       number: language === 'am' ? 'አስተዳደርና ታማኝነት' : 'Governance & Trust',
       title: language === 'am' ? 'የገንዘብ ታማኝነትና የቤተክርስቲያን የበላይ ቁጥጥር' : 'Financial Integrity, Transparency & Board Oversight',
@@ -177,10 +154,10 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
         ],
         faq: language === 'am' ? [
           { q: 'ይህንን ትምህርት ቤት ማን ይከታተላል?', a: 'ከ70–100 የሰንበት ትምህርት ቤት ህፃናታችን ይጀምራል፤ በመቀጠል ለጎዳና ተዳዳሪ ወጣቶች፣ ለአማኞችና ላልሆኑት ተደራሽ ይሆናል፤ ዓለም አቀፍ ደረጃ ያለው ትምህርትና የደቀመዝሙርነት ስልጠና ያገኛሉ።' },
-          { q: 'መሬቱ በሕጋዊ መንገድ የተጠበቀ ነው?', a: 'አዎ። ሁሉም የመሬት ስምምነቶችና ይዞታዎች በመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን ስም ይፈጸማሉ፤ በቤተክርስቲያን ሽማግሌዎችና በሕግ ተወካዮች ይቆጣጠራሉ።' }
+          { q: 'መሬቱ በሕጋዊ መንገድ የተጠበቀ ነው?', a: 'አዎ። ሁሉም የመሬት ስምምነቶችና ይዞታዎች በኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ስም ይፈጸማሉ፤ በቤተክርስቲያን ሽማግሌዎችና በሕግ ተወካዮች ይቆጣጠራሉ።' }
         ] : [
           { q: 'Who will attend this school?', a: 'It starts with our 70–100 Sunday school kids, expanding to homeless youth, believers, and non-believers, giving them world-class education and discipleship.' },
-          { q: 'Is the land legally secured?', a: 'Yes. All land agreements and titles are executed under Meshualkia Full Gospel Church, audited by church elders and legal representatives.' }
+          { q: 'Is the land legally secured?', a: 'Yes. All land agreements and titles are executed under Ethiopia Meshualkiya Full Gospel Believer Local Church, audited by church elders and legal representatives.' }
         ]
       };
     }
@@ -210,7 +187,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
     if (type === 'sunday_school') {
       return {
-        title: language === 'am' ? 'ምድብ 4፡ የመሿለኪያ ሰንበት ትምህርት አገልግሎት' : 'Category 4: Sunday School Ministry',
+        title: language === 'am' ? 'ምድብ 4፡ የኢትዮጵያ መሿለኪያ የልጆችና የጉርምስና አገልግሎት' : 'Category 4: Kids and Teen Ministry',
         vision: language === 'am'
           ? 'በአዲስ አበባ ከ100 በላይ ህፃናትን በክርስቲያናዊ ትምህርት በመስጠት፣ በትምህርት ቁሳቁሶችና ልብስ በመደገፍ እና የተወሰነ የመንግሥት አካዳሚ በመገንባት ላይ እንገኛለን። እያንዳንዱ ልጅ የክርስቲያናዊ ትምህርት ያግናል፣ የትምህርት ቁሳቁስ ያገኛል፣ የተዘጋጅበት የትምህርት ልብስ ይለበላል፣ እና ትምህርቱ በመንግሥት የተሰጠ አካዳሚ ይሆናል።'
           : 'We support more than 100 children in Addis Ababa with Christian education, school supplies and uniforms, and we run a government-accredited academy. Every child gets Christian teaching, the learning materials they need, a properly prepared school uniform, and an education the government recognises.',
@@ -237,7 +214,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
     return {
       title: language === 'am' ? 'አስተዳደር፣ የገንዘብ ታማኝነትና ግልጽነት' : 'Governance, Financial Integrity & Transparency',
-      vision: language === 'am' ? 'የመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን በእያንዳንዱ ስጦታ ላይ ቅዱስ የመጽሐፍ ቅዱስ አስተዳደርን ትጠብቃለች። የተለገሰው እያንዳንዱ የኢትዮጵያ ብርና የአሜሪካ ዶላር በየአብስራ መክብብና በቤተክርስቲያኑ የገንዘብ ሽማግሌዎች ቀጥተኛ ቁጥጥር ስር በማዕከላዊ መዝገባችን ይመዘገባል።' : 'Meshualkia Full Gospel Church maintains sacred biblical stewardship over every gift. Every Ethiopian Birr and US Dollar donated is recorded in our central ledger under the direct supervision of Yeabsira Mekbib and the Church Finance Elders.',
+      vision: language === 'am' ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን በእያንዳንዱ ስጦታ ላይ ቅዱስ የመጽሐፍ ቅዱስ አስተዳደርን ትጠብቃለች። የተለገሰው እያንዳንዱ የኢትዮጵያ ብርና የአሜሪካ ዶላር በየአብስራ መክብብና በቤተክርስቲያኑ የገንዘብ ሽማግሌዎች ቀጥተኛ ቁጥጥር ስር በማዕከላዊ መዝገባችን ይመዘገባል።' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church maintains sacred biblical stewardship over every gift. Every Ethiopian Birr and US Dollar donated is recorded in our central ledger under the direct supervision of Yeabsira Mekbib and the Church Finance Elders.',
       faq: language === 'am' ? [
         { q: 'ገንዘቡን ማን ይቆጣጠራል?', a: 'የአብስራ መክብብና፣ ከፍተኛ የሰንበት ትምህርት ቤት ዳይሬክተሮችና የቤተክርስቲያኑ ቦርድ።' }
       ] : [
@@ -247,22 +224,22 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pt-6 pb-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
+    <div className="min-h-screen bg-slate-50/60 pt-4 pb-10 sm:pt-10 sm:pb-14 px-4 sm:px-6 lg:px-8 text-left">
       <div className="max-w-7xl mx-auto space-y-10">
 
         {/* Header Title */}
-        <div className="text-center max-w-3xl mx-auto space-y-5">
+        <div className="text-center max-w-3xl mx-auto space-y-3">
           <h1 className="text-2xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? (
-              <>የ<span className="text-indigo-600">4ቱ ዋና ፕሮጀክቶች</span> ዝርዝር እቅድ</>
+              <>የ<span className="text-indigo-600">3ቱ ዋና ፕሮጀክቶች</span> ዝርዝር እቅድ</>
             ) : (
-              <>Comprehensive Blueprint of Our <span className="text-indigo-600">4 Core Projects</span></>
+              <>Comprehensive Blueprint of Our <span className="text-indigo-600">3 Core Projects</span></>
             )}
           </h1>
-          <p className="text-base text-slate-600 leading-relaxed font-normal">
+          <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed">
             {language === 'am'
-              ? 'በተሟላ እምነት ለመስጠት፣ ከ4ቱ የስጦታ ዘመቻዎች በስተጀርባ ያለውን ዝርዝር ራዕይ፣ የገንዘብ ክፍፍል እና መንፈሳዊ ዓላማ ይመልከቱ። ሙሉ ማብራሪያውን ለመክፈት ማንኛውንም ካርድ ይጫኑ።'
-              : 'To give with complete trust, explore the detailed vision, financial allocation, and spiritual purpose behind each of our 4 dedicated donation categories. Click any card below to open its full explanation.'}
+              ? 'እያንዳንዱ ስጦታ ከ3ቱ የተረጋገጡ የቤተክርስቲያን ፕሮጀክቶች ወደ አንዱ በቀጥታ ይሄዳል። ሙሉ እቅዱን፣ ወጪውንና ተፅዕኖውን ለማየት ካርዱን ይጫኑ።'
+              : 'Every gift goes directly to one of our three verified church projects. Tap any card to see the full plan, costs, and impact.'}
           </p>
         </div>
 
@@ -301,11 +278,18 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                       <p className="text-sm text-slate-500 font-medium leading-relaxed line-clamp-2">{cat.subtitle}</p>
                     </div>
 
+                    <div className={`flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
+                      cat.color === 'pink' ? 'bg-pink-50 text-pink-700' : cat.color === 'indigo' ? 'bg-indigo-50 text-indigo-700' : cat.color === 'amber' ? 'bg-amber-50 text-amber-700' : cat.color === 'emerald' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'
+                    }`}>
+                      <span className="uppercase tracking-wider">{language === 'am' ? 'የፕሮጀክቱ ግብ' : 'Project Goal'}</span>
+                      <span className="font-black text-slate-900">{cat.target}</span>
+                    </div>
+
                     <div className="space-y-2.5">
                       <span className={`text-xs font-black uppercase tracking-wider block ${
                         cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-700' : cat.color === 'amber' ? 'text-amber-700' : cat.color === 'emerald' ? 'text-emerald-700' : 'text-slate-600'
                       }`}>
-                        {language === 'am' ? 'ዋና ዓላማዎችና ቁልፍ ተፅዕኖዎች' : 'Core Objectives & Key Impact'}
+                        {language === 'am' ? 'ስጦታዎ እንዴት እንደሚውል' : 'How Your Gift Is Used'}
                       </span>
                       <ul className="space-y-2 text-sm text-slate-700 font-medium">
                         {cat.highlights.map((h, idx) => (
@@ -325,7 +309,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                   <span className={`group-hover:underline flex items-center gap-1.5 ${
                     cat.color === 'pink' ? 'text-pink-600' : cat.color === 'indigo' ? 'text-indigo-600' : cat.color === 'amber' ? 'text-amber-600' : cat.color === 'emerald' ? 'text-emerald-600' : 'text-slate-700'
                   }`}>
-                    {language === 'am' ? 'ሙሉ ዝርዝሩን ለማንበብ ካርዱን ይጫኑ' : 'Click card to read full details'} <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    {language === 'am' ? 'ሙሉ ዝርዝሩንና ወጪውን ይመልከቱ' : 'View full details & costs'} <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </span>
                 </div>
               </motion.div>
@@ -355,10 +339,22 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
                 {(() => {
                   const info = getDetailedInfo(activeCategoryModal);
+                  const meta = categoriesList.find((c) => c.id === activeCategoryModal);
                   return (
                     <div className="space-y-6">
                       <div className="space-y-2">
                         <h2 className="text-2xl font-black text-slate-900 leading-tight">{info.title}</h2>
+                        {meta && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-100 px-3 py-1 text-xs font-black text-indigo-700">
+                              {language === 'am' ? 'ግብ' : 'Goal'}: {meta.target}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                              {language === 'am' ? 'የተረጋገጠ ፕሮጀክት' : 'Verified church project'}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">

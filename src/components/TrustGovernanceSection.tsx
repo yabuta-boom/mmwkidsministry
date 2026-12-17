@@ -24,7 +24,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
 
         <div className="text-left max-w-3xl space-y-4">
           <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight">
-            {language === 'am' ? 'ለመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን ለምን እምነት ይጥላሉ?' : 'Why You Can Trust Meshualkia Full Gospel With Your Seed'}
+            {language === 'am' ? 'ለኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ለምን እምነት ይጥላሉ?' : 'Why You Can Trust Ethiopia Meshualkiya Full Gospel Believer Local Church With Your Seed'}
           </h2>
           <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
             {language === 'am'
@@ -54,7 +54,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
               {language === 'am'
                 ? 'በየአብስራ መክብብና በቤተክርስቲያኑ የሽማግሌዎች የገንዘብ ምክር ቤት በአዲስ አበባ፣ ኢትዮጵያ በቀጥታ ይመራል።'
-                : 'Overseen directly by Yeabsira Mekbib and the Elder Financial Council at Meshualkia Full Gospel Church in Addis Ababa, Ethiopia.'}
+                : 'Overseen directly by Yeabsira Mekbib and the Elder Financial Council at Ethiopia Meshualkiya Full Gospel Believer Local Church in Addis Ababa, Ethiopia.'}
             </p>
           </div>
 
@@ -113,7 +113,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-wider">
               <MapPin className="w-4 h-4" /> {language === 'am' ? 'አካላዊ አድራሻ' : 'Physical Address'}
             </div>
-            <strong className="block text-base font-bold text-white">{language === 'am' ? 'የመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን' : 'Meshualkia Full Gospel Church'}</strong>
+            <strong className="block text-base font-bold text-white">{language === 'am' ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church'}</strong>
             <p className="text-xs text-slate-400">{language === 'am' ? 'መሿለኪያ፣ አዲስ አበባ፣ ኢትዮጵያ' : 'Meshualkia District, Addis Ababa, Ethiopia'}</p>
             <a
               href={CHURCH_MAPS_URL}
@@ -130,7 +130,7 @@ export default function TrustGovernanceSection({ onNavigateHome }: TrustGovernan
             <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-wider">
               <Mail className="w-4 h-4" /> {language === 'am' ? 'ኦፊሴላዊ ኢሜይል' : 'Official Email'}
             </div>
-            <strong className="block text-base font-bold text-white break-all">mmwsundayschool@gmail.com</strong>
+            <strong className="block text-base font-bold text-white break-all">admin@mmwnextgen.com</strong>
           </div>
 
           <div className="space-y-1 border-t md:border-t-0 md:border-l border-slate-800 md:pl-6 pt-4 md:pt-0">

@@ -6,6 +6,17 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
 import { MemoryPhotoItem, getMemories, addMemory, removeMemory, subscribe, togglePin, toggleBillboard } from '../memoryStore';
 import {
+  ChildrenMemoryPhoto,
+  getChildrenMemories,
+  getChildrenMemoryEvents,
+  addChildrenMemory,
+  updateChildrenMemory,
+  removeChildrenMemory,
+  subscribeChildrenMemories,
+  toggleChildrenMemoryPin,
+  renameChildrenMemoryEvent,
+} from '../childrenGalleryStore';
+import {
   ShieldCheck, Settings, Users,
   Trash2, Plus, Edit2, LogOut, Save,
   Heart, School, Search, CheckCircle2, KeyRound,
@@ -20,6 +31,7 @@ christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
 interface AdminDashboardProps {
   isOpen: boolean;
   onClose: () => void;
+  onLogout?: () => void;
   // Global States to manage/control
   totalRaised: number;
   onUpdateTotalRaised: (newTotal: number) => void;
@@ -104,14 +116,12 @@ function ProofRowCard({
   row,
   onOpen,
   onVerify,
-  onAddToTotal,
   onContact,
   onDelete
 }: {
   row: ProofRowData;
   onOpen?: (row: ProofRowData) => void;
   onVerify?: () => void;
-  onAddToTotal?: () => void;
   onContact?: () => void;
   onDelete?: () => void;
 }) {
@@ -217,16 +227,6 @@ function ProofRowCard({
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Mark Verified
           </button>
         )}
-        {row.kind === 'Donation' && row.statusOk && row.counted && (
-          <span className="btn btn-xs min-h-11 bg-emerald-50 text-emerald-700 cursor-default">
-            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Added to Total
-          </span>
-        )}
-        {row.kind === 'Donation' && row.statusOk && !row.counted && onAddToTotal && (
-          <button type="button" onClick={onAddToTotal} className="btn btn-xs min-h-11 bg-indigo-600 hover:bg-indigo-700 text-white">
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add to Total
-          </button>
-        )}
         {(row.kind === 'Membership' || row.kind === 'Request') && !row.statusOk && onContact && (
           <button type="button" onClick={onContact} className="btn btn-xs min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white">
             <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" /> Mark Contacted
@@ -245,6 +245,7 @@ function ProofRowCard({
 export default function AdminDashboard({
   isOpen,
   onClose,
+  onLogout,
   totalRaised,
   onUpdateTotalRaised,
   donorCount,
@@ -278,11 +279,6 @@ export default function AdminDashboard({
   type TabType = 'overview' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'settings';
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
-  // Overview / Home Banner state
-  const [editTotalInput, setEditTotalInput] = useState<string>(totalRaised.toString());
-  const [editDonorInput, setEditDonorInput] = useState<string>(donorCount.toString());
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
-  const [showExactEditor, setShowExactEditor] = useState(false);
   // Expense form state
   const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
@@ -297,12 +293,6 @@ export default function AdminDashboard({
     setFeedbackMsg(msg);
     window.setTimeout(() => setFeedbackMsg(null), 3500);
   };
-
-  // Keep the exact-total inputs in sync with the live counters
-  useEffect(() => {
-    setEditTotalInput(totalRaised.toString());
-    setEditDonorInput(donorCount.toString());
-  }, [totalRaised, donorCount]);
 
   // Children Management Form State
   const [childSearch, setChildSearch] = useState('');
@@ -332,6 +322,20 @@ export default function AdminDashboard({
   const CROP_VIEW = 260;
   const CROP_OUT = 512;
 
+  // Memory photo adjustment tool — crops to 4:3 so the photo looks exactly
+  // like it will on the Our Memories card before it is uploaded.
+  const [memCropSrc, setMemCropSrc] = useState('');
+  const [memCropZoom, setMemCropZoom] = useState(1);
+  const [memCropDrag, setMemCropDrag] = useState({ x: 0, y: 0 });
+  const [memCropImgSize, setMemCropImgSize] = useState({ w: 1, h: 1 });
+  const [memCropDragState, setMemCropDragState] = useState(false);
+  const [memCropPointerId, setMemCropPointerId] = useState<number | null>(null);
+  const [memCropLastPos, setMemCropLastPos] = useState({ x: 0, y: 0 });
+  const MEM_CROP_W = 320;
+  const MEM_CROP_H = 240;
+  const MEM_CROP_OUT_W = 1024;
+  const MEM_CROP_OUT_H = 768;
+
   // Memories / Gallery Management State
   const [photos, setPhotos] = useState<MemoryPhotoItem[]>(() => getMemories());
 
@@ -349,6 +353,20 @@ export default function AdminDashboard({
   const [newPhotoImage, setNewPhotoImage] = useState('');
   const [newPhotoVideo, setNewPhotoVideo] = useState('');
 
+  // Children Memories / event gallery management state
+  const [childMemories, setChildMemories] = useState<ChildrenMemoryPhoto[]>(() => getChildrenMemories());
+  useEffect(() => {
+    return subscribeChildrenMemories(() => setChildMemories(getChildrenMemories()));
+  }, []);
+  const [isAddingChildMemory, setIsAddingChildMemory] = useState(false);
+  const [editingChildMemoryId, setEditingChildMemoryId] = useState<string | null>(null);
+  const [newChildMemTitle, setNewChildMemTitle] = useState('');
+  const [newChildMemEvent, setNewChildMemEvent] = useState('');
+  const [newChildMemDate, setNewChildMemDate] = useState('Current Term');
+  const [newChildMemDesc, setNewChildMemDesc] = useState('');
+  const [newChildMemImage, setNewChildMemImage] = useState('');
+  const [childMemorySearch, setChildMemorySearch] = useState('');
+
   // Search terms
   const [donationSearch, setDonationSearch] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
@@ -361,24 +379,15 @@ export default function AdminDashboard({
     img.src = cropSrc;
   }, [cropSrc]);
 
+  useEffect(() => {
+    if (!memCropSrc) return;
+    const img = new Image();
+    img.onload = () => setMemCropImgSize({ w: Math.max(1, img.naturalWidth), h: Math.max(1, img.naturalHeight) });
+    img.onerror = () => setMemCropImgSize({ w: 1, h: 1 });
+    img.src = memCropSrc;
+  }, [memCropSrc]);
+
   if (!isOpen) return null;
-
-  const handleSaveTotals = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsedTotal = parseFloat(editTotalInput);
-    const parsedDonors = parseInt(editDonorInput, 10);
-
-    if (!isNaN(parsedTotal) && parsedTotal >= 0) {
-      onUpdateTotalRaised(parsedTotal);
-    }
-    if (!isNaN(parsedDonors) && parsedDonors >= 0) {
-      onUpdateDonorCount(parsedDonors);
-    }
-
-    setShowExactEditor(false);
-    setSaveSuccessMsg('Exact home page totals saved — live on the site now!');
-    setTimeout(() => setSaveSuccessMsg(''), 3500);
-  };
 
   const totalExpenses = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
 
@@ -559,6 +568,93 @@ export default function AdminDashboard({
       openCropForPhoto(String(reader.result || ''));
     };
     reader.readAsDataURL(file);
+  };
+
+  const getMemCropGeom = () => {
+    const fit = Math.max(MEM_CROP_W / memCropImgSize.w, MEM_CROP_H / memCropImgSize.h);
+    const s = fit * memCropZoom;
+    const dispW = memCropImgSize.w * s;
+    const dispH = memCropImgSize.h * s;
+    const maxDX = Math.max(0, (dispW - MEM_CROP_W) / 2);
+    const maxDY = Math.max(0, (dispH - MEM_CROP_H) / 2);
+    return {
+      s,
+      dispW,
+      dispH,
+      dx: Math.max(-maxDX, Math.min(maxDX, memCropDrag.x)),
+      dy: Math.max(-maxDY, Math.min(maxDY, memCropDrag.y)),
+    };
+  };
+
+  const getMemCropStyle = (): React.CSSProperties => {
+    if (!memCropSrc) return {};
+    const { dispW, dispH, dx, dy } = getMemCropGeom();
+    return {
+      width: dispW,
+      height: dispH,
+      left: (MEM_CROP_W - dispW) / 2 + dx,
+      top: (MEM_CROP_H - dispH) / 2 + dy,
+    };
+  };
+
+  const startMemCropDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    setMemCropDragState(true);
+    setMemCropPointerId(e.pointerId);
+    setMemCropLastPos({ x: e.clientX, y: e.clientY });
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Best-effort capture; pointermove still tracks the drag.
+    }
+  };
+
+  const moveMemCropDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!memCropDragState || memCropPointerId !== e.pointerId) return;
+    const dx = e.clientX - memCropLastPos.x;
+    const dy = e.clientY - memCropLastPos.y;
+    setMemCropDrag((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+    setMemCropLastPos({ x: e.clientX, y: e.clientY });
+  };
+
+  const endMemCropDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (memCropPointerId !== e.pointerId) return;
+    setMemCropDragState(false);
+    setMemCropPointerId(null);
+  };
+
+  const openMemCropForPhoto = (src: string) => {
+    setMemCropZoom(1);
+    setMemCropDrag({ x: 0, y: 0 });
+    setMemCropSrc(src);
+  };
+
+  const applyMemCrop = () => {
+    if (!memCropSrc) return;
+    const { dispW, dispH, dx, dy } = getMemCropGeom();
+    const canvas = document.createElement('canvas');
+    canvas.width = MEM_CROP_OUT_W;
+    canvas.height = MEM_CROP_OUT_H;
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      if (!ctx) { setNewChildMemImage(memCropSrc); setMemCropSrc(''); return; }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, MEM_CROP_OUT_W, MEM_CROP_OUT_H);
+      const k = MEM_CROP_OUT_W / MEM_CROP_W;
+      ctx.drawImage(
+        img,
+        (MEM_CROP_OUT_W - dispW * k) / 2 + dx * k,
+        (MEM_CROP_OUT_H - dispH * k) / 2 + dy * k,
+        dispW * k,
+        dispH * k
+      );
+      setNewChildMemImage(canvas.toDataURL('image/jpeg', 0.88));
+      setMemCropSrc('');
+      setMemCropZoom(1);
+      setMemCropDrag({ x: 0, y: 0 });
+    };
+    img.onerror = () => { setNewChildMemImage(memCropSrc); setMemCropSrc(''); };
+    img.src = memCropSrc;
   };
 
   /* Donor list: ONLY payments that carry a screenshot. Anything without proof
@@ -853,6 +949,95 @@ export default function AdminDashboard({
     reader.readAsDataURL(file);
   };
 
+  const childMemoryEvents = getChildrenMemoryEvents();
+
+  const resetChildMemoryForm = () => {
+    setEditingChildMemoryId(null);
+    setNewChildMemTitle('');
+    setNewChildMemEvent('');
+    setNewChildMemDate('Current Term');
+    setNewChildMemDesc('');
+    setNewChildMemImage('');
+  };
+
+  const startEditChildMemory = (m: ChildrenMemoryPhoto) => {
+    setEditingChildMemoryId(m.id);
+    setNewChildMemTitle(m.title);
+    setNewChildMemEvent(m.event);
+    setNewChildMemDate(m.date);
+    setNewChildMemDesc(m.description);
+    setNewChildMemImage(m.image);
+    setIsAddingChildMemory(true);
+  };
+
+  const handleAddChildMemorySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newChildMemTitle.trim()) return;
+    if (!newChildMemImage) {
+      showFeedback(am ? 'እባክዎ ለዚህ ትዝታ መጀመሪያ ፎቶ ይስቀሉ።' : 'Please upload a photo for this memory first.');
+      return;
+    }
+
+    const event = newChildMemEvent.trim() || 'General';
+
+    if (editingChildMemoryId) {
+      const existing = childMemories.find((x) => x.id === editingChildMemoryId);
+      if (existing) {
+        updateChildrenMemory({
+          ...existing,
+          title: newChildMemTitle.trim(),
+          description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
+          event,
+          date: newChildMemDate.trim() || 'Current Term',
+          image: newChildMemImage,
+        });
+      }
+      showFeedback(am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory photo updated!');
+    } else {
+      addChildrenMemory({
+        id: `child-mem-${Date.now()}`,
+        title: newChildMemTitle.trim(),
+        description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
+        event,
+        date: newChildMemDate.trim() || 'Current Term',
+        image: newChildMemImage,
+      });
+      showFeedback(am ? 'አዲስ የልጆች ትዝታ ፎቶ ተቀምጧል!' : 'New children memory photo added to the gallery!');
+    }
+
+    resetChildMemoryForm();
+    setIsAddingChildMemory(false);
+  };
+
+  const handleRenameEvent = (oldEvent: string, newEvent: string) => {
+    const next = newEvent.trim();
+    if (!next || next === oldEvent) return;
+    renameChildrenMemoryEvent(oldEvent, next);
+    showFeedback(am ? 'የምድቡ ስም ተስተካክሏል!' : 'Filter event name updated!');
+  };
+
+  const handleChildMemoryPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      openMemCropForPhoto(String(reader.result || ''));
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const filteredChildMemories = childMemories.filter((m) => {
+    const term = (childMemorySearch || '').toLowerCase();
+    if (!term) return true;
+    return (
+      (m.title || '').toLowerCase().includes(term) ||
+      (m.description || '').toLowerCase().includes(term) ||
+      (m.date || '').toLowerCase().includes(term) ||
+      (m.event || '').toLowerCase().includes(term)
+    );
+  });
+
   const filteredDonations = (donations || []).filter(d => {
     if (!d) return false;
     const searchLower = (donationSearch || '').toLowerCase();
@@ -870,86 +1055,60 @@ export default function AdminDashboard({
            (c.grade || '').toLowerCase().includes(searchLower);
   });
 
-  const pendingProofs = paymentProofs.filter((p) => p.status !== 'verified').length;
-  const uncountedVerifiedProofs = paymentProofs.filter(
-    (p) => p.status === 'verified' && !p.countedInTotal && !!p.screenshot
-  );
-  const uncountedVerifiedTotal = uncountedVerifiedProofs.reduce(
-    (sum, p) => sum + (Number(p.amount) || 0),
-    0
-  );
-
-  // A verified screenshot is only ever ADDED to the running total when the
-  // admin explicitly presses "+". This prevents double-counting and keeps a
-  // clear audit trail of which screenshots have already been credited.
-  const creditProofsToTotal = (proofs: PaymentProof[]) => {
-    const ready = proofs.filter((p) => p.status === 'verified' && !p.countedInTotal && !!p.screenshot);
-    if (ready.length === 0) {
-      showFeedback(
-        am
-          ? 'ለመደመር የተረጋገጠ ስክሪንሾት የለም። መጀመሪያ ስክሪንሾቱን ያረጋግጡ።'
-          : 'No verified screenshots are waiting to be added. Verify a screenshot first.'
-      );
-      return;
-    }
-    const credit = ready.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    const ok = window.confirm(
-      am
-        ? `$${credit.toLocaleString()} ወደ ጠቅላላው ይጨመር? አዲሱ ጠቅላላ $${(totalRaised + credit).toLocaleString()} ይሆናል።`
-        : `Add $${credit.toLocaleString()} to Total Raised? The new total will be $${(totalRaised + credit).toLocaleString()}.`
-    );
-    if (!ok) return;
-    onUpdateTotalRaised(totalRaised + credit);
-    onMarkProofsCounted?.(ready.map((p) => p.id));
-    showFeedback(
-      am
-        ? `$${credit.toLocaleString()} ተጨምሯል። አሁን ያለው ጠቅላላ $${(totalRaised + credit).toLocaleString()} ነው።`
-        : `Added $${credit.toLocaleString()} to the total. The new total is $${(totalRaised + credit).toLocaleString()}.`
-    );
-  };
-
-  const handleAddAllVerifiedToTotal = () => creditProofsToTotal(paymentProofs);
-
   const tabBtn = (tab: TabType) =>
     `btn btn-sm min-h-11 rounded-xl ${activeTab === tab ? 'btn-primary' : 'btn-secondary'}`;
 
   const headerInput = 'input input-sm';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-start justify-center p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 w-screen h-screen bg-slate-50 flex flex-col overflow-hidden text-left">
       <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white w-full max-w-6xl rounded-[32px] shadow-2xl overflow-hidden border border-slate-100 my-auto text-left relative flex flex-col max-h-[92dvh]"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="w-full h-full flex flex-col bg-slate-50 relative"
       >
 
         {/* Top Dark Header */}
-        <div className="bg-slate-900 text-white px-4 sm:px-6 py-5 flex items-center justify-between border-b border-slate-800">
-          <div className="flex items-center gap-3">
+        <div className="shrink-0 w-full bg-slate-900 text-white px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex items-center justify-between gap-3 border-b border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-amber-500 flex items-center justify-center text-slate-950 shadow-md shrink-0">
               <ShieldCheck className="w-6 h-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base lg:text-lg font-black text-white tracking-tight flex items-center gap-2 leading-tight">
-                <span>{am ? 'የመሿለኪያ ማዕከላዊ የአስተዳዳሪ መቆጣጠሪያ ፓነል' : 'Meshualkia Central Admin Control Panel'}</span>
+              <h3 className="text-sm sm:text-base lg:text-lg font-black text-white tracking-tight leading-tight truncate">
+                {am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን — ማዕከላዊ የአስተዳዳሪ መቆጣጠሪያ' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church — Central Admin'}
               </h3>
               <p className="text-[12px] text-slate-400 font-medium">
-                {am ? 'የከፍተኛ ቁጥጥርና የጠቅላላ የገጽ አስተዳደር ሥርዓት (ሁሉም ገጾችና ሞጁሎች)' : 'Senior Oversight &amp; Overall Site Management System (All Pages &amp; Modules)'}
+                {am ? 'የከፍተኛ ቁጥጥርና የጠቅላላ የገጽ አስተዳደር ሥርዓት (ሁሉም ገጾችና ሞጁሎች)' : 'Senior Oversight & Overall Site Management System (All Pages & Modules)'}
               </p>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            aria-label={am ? 'የአስተዳዳሪ ዳሽቦርዱን ዝጋ' : 'Close admin dashboard'}
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={onClose}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 sm:px-4 min-h-11 transition-colors cursor-pointer text-xs sm:text-sm font-bold"
+              aria-label={am ? 'ወደ ዋናው ገጽ ተመለስ' : 'Back to site'}
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{am ? 'ወደ ዋናው ገጽ ተመለስ' : 'Back to Site'}</span>
+            </button>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-500/90 hover:bg-red-500 text-white px-3 sm:px-4 min-h-11 transition-colors cursor-pointer text-xs sm:text-sm font-bold"
+                aria-label={am ? 'ውጣ' : 'Sign out of admin'}
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{am ? 'ውጣ' : 'Sign Out'}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Main Content Area */}
-        <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
+        <div className="flex-1 w-full overflow-y-auto">
+          <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
 
           {feedbackMsg && (
             <div role="status" className="flex items-start gap-2.5 rounded-xl bg-emerald-600 text-white px-4 py-3 text-sm font-bold shadow-lg">
@@ -981,10 +1140,7 @@ export default function AdminDashboard({
                   <Wallet className="w-4 h-4" aria-hidden="true" /> {am ? 'ወጪዎች' : 'Expenses'} ({expenses.length})
                 </button>
                 <button onClick={() => setActiveTab('children')} className={tabBtn('children')}>
-                  <Heart className="w-4 h-4" aria-hidden="true" /> {am ? 'ህፃናት' : 'Children'} ({childrenList.length})
-                </button>
-                <button onClick={() => setActiveTab('memories')} className={tabBtn('memories')}>
-                  <Camera className="w-4 h-4" aria-hidden="true" /> {am ? 'ትዝታዎች' : 'Memories'} ({photos.length})
+                  <Heart className="w-4 h-4" aria-hidden="true" /> {am ? 'የእኛ ትዝታዎች' : 'Our Memories'} ({childMemories.length})
                 </button>
                 <button onClick={() => setActiveTab('members')} className={tabBtn('members')}>
                   <Users className="w-4 h-4" aria-hidden="true" /> {am ? 'አባላት' : 'Members'} ({membershipRequests.length})
@@ -1003,22 +1159,16 @@ export default function AdminDashboard({
                     <div className="card p-4 flex flex-col">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የተሰበሰበ ጠቅላላ' : 'Total Raised'}</span>
                       <span className="text-lg sm:text-xl font-black text-slate-900">${totalRaised.toLocaleString()} USD</span>
-                      <button
-                        type="button"
-                        onClick={handleAddAllVerifiedToTotal}
-                        disabled={uncountedVerifiedProofs.length === 0}
-                        className="mt-2 inline-flex items-center gap-1.5 self-start rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-black text-indigo-700 hover:bg-indigo-100 transition-colors min-h-9 disabled:opacity-45 disabled:cursor-not-allowed"
-                        title="Add every verified screenshot that has not yet been credited to the total"
-                      >
-                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                        {uncountedVerifiedProofs.length > 0
-                          ? `${am ? 'የተረጋገጠ ጨምር' : 'Add verified'} (+${uncountedVerifiedTotal.toLocaleString()})`
-                          : am ? 'የተረጋገጠ የለም' : 'No verified to add'}
-                      </button>
+                      <span className="mt-1 text-[11px] font-semibold text-slate-500">
+                        {am ? 'የተረጋገጡ ስክሪንሾት − ወጪዎች' : 'Approved screenshots − expenses'}
+                      </span>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'ጠቅላላ ለጋሾች' : 'Total Donors'}</span>
                       <span className="text-lg sm:text-xl font-black text-slate-900">{donorCount} {am ? 'ለጋሾች' : 'Donors'}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">
+                        {am ? 'ከተረጋገጡ ስክሪንሾት' : 'From approved screenshots'}
+                      </span>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የህፃናት ምዝገባ' : 'Children Roster'}</span>
@@ -1028,96 +1178,6 @@ export default function AdminDashboard({
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'አባላት' : 'Members'}</span>
                       <span className="text-lg sm:text-xl font-black text-slate-900">{membershipRequests.length} {am ? 'አባላት' : 'Members'}</span>
                     </div>
-                  </div>
-
-                  {pendingProofs > 0 && (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                          <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-black text-amber-900">
-                            {pendingProofs} {am ? 'ስክሪንሾት ለማረጋገጥ በመጠባበቅ ላይ' : `screenshot${pendingProofs === 1 ? '' : 's'} awaiting review`}
-                          </p>
-                          <p className="text-xs font-medium text-amber-800">
-                            {am ? 'ስክሪንሾቱን ይክፈቱ፣ ያረጋግጡ፣ ከዚያ ጠቅላላውን በራስ-ሰር ያስሉ።' : 'Open the screenshot, verify it, then auto-calculate the total.'}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('donations')}
-                        className="btn btn-sm bg-amber-600 hover:bg-amber-700 text-white rounded-xl sm:ml-auto shrink-0"
-                      >
-                        <Eye className="w-4 h-4" aria-hidden="true" /> {am ? 'አሁን ተመልከት' : 'Review now'}
-                      </button>
-                    </div>
-                  )}
-
-                  <p className="text-xs text-slate-500 font-medium flex items-start gap-1.5">
-                    <Info className="w-3.5 h-3.5 shrink-0 text-slate-400 mt-0.5" aria-hidden="true" />
-                    <span>{am ? 'እነዚህ መቁጠሪያዎች' : 'These counters are'} <strong>{am ? 'በእጅ' : 'manual'}</strong>{am ? ' ናቸው። ስክሪንሾትን ካረጋገጡ በኋላ «+ የተረጋገጠ ጨምር» ይጫኑ፤ ወይም ትክክለኛውን ቁጥር ከታች ባለው አርታዒ ያስገቡ።' : ' — verify a screenshot, then press “+ Add verified” (or the + on a row) to credit it. You can also type an exact figure below.'}</span>
-                  </p>
-
-                  {/* Exact home page totals editor (replaces the old announcement-banner form) */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                    {!showExactEditor ? (
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                            <Edit2 className="w-5 h-5" aria-hidden="true" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-black text-slate-900">{am ? 'በመነሻ ገጽ ላይ የሚታየውን ትክክለኛ ጠቅላላ ያዘጋጁ' : 'Set the exact total shown on the home page'}</p>
-                            <p className="text-xs text-slate-500 font-medium">
-                              {am ? 'እውነተኛውን የተሰበሰበ ዘርና የለጋሾች ብዛት ይተይቡ — ወዲያውኑ የላይኛውን አሞሌና የመነሻ ቆጣሪዎችን ያዘምናል።' : 'Type the real Total Seed Raised &amp; donor count — it updates the top bar and home hero counters instantly.'}
-                            </p>
-                          </div>
-                        </div>
-                        <button onClick={() => setShowExactEditor(true)} className="btn btn-sm bg-slate-900 hover:bg-slate-800 text-white rounded-xl">
-                          <Edit2 className="w-4 h-4" aria-hidden="true" /> {am ? 'ትክክለኛውን ጠቅላላ ያስገቡ' : 'Enter Exact Total'}
-                        </button>
-                      </div>
-                    ) : (
-                      <form onSubmit={handleSaveTotals} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-3">
-                        <div>
-                          <label htmlFor="edit-total" className="label">{am ? 'የተሰበሰበ ዘር ($ USD) — ትክክለኛ መጠን' : 'Total Seed Raised ($ USD) — exact amount'}</label>
-                          <input
-                            id="edit-total"
-                            type="number"
-                            min="0"
-                            value={editTotalInput}
-                            onChange={(e) => setEditTotalInput(e.target.value)}
-                            className="input"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="edit-donors" className="label">{am ? 'ጠቅላላ የለጋሾች ብዛት' : 'Total Donors Count'}</label>
-                          <input
-                            id="edit-donors"
-                            type="number"
-                            min="0"
-                            value={editDonorInput}
-                            onChange={(e) => setEditDonorInput(e.target.value)}
-                            className="input"
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 pb-0.5">
-                          <button type="submit" className="btn btn-primary rounded-xl">
-                            <Save className="w-4 h-4" aria-hidden="true" /> Save Exact Totals
-                          </button>
-                          <button type="button" onClick={() => setShowExactEditor(false)} className="btn btn-sm min-h-11 bg-slate-100 hover:bg-slate-200 text-slate-700">
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                    {saveSuccessMsg && (
-                      <p className="text-xs font-bold text-emerald-600 mt-2 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> {saveSuccessMsg}
-                      </p>
-                    )}
                   </div>
 
                   {/* Prayer Wall posts — the same list shown on the home page */}
@@ -1230,352 +1290,344 @@ export default function AdminDashboard({
                 </div>
               )}
 
-              {/* TAB 2: OUR CHILDREN PAGE MANAGEMENT */}
+              {/* TAB 2: OUR MEMORIES PAGE MANAGEMENT */}
               {activeTab === 'children' && (
                 <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="relative w-full sm:w-72">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" aria-hidden="true" />
-                      <input
-                        type="text"
-                        value={childSearch}
-                        onChange={(e) => setChildSearch(e.target.value)}
-                        placeholder="Search child name, grade, or dream..."
-                        className="input pl-9"
-                      />
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="text-base font-black text-slate-900">
+                        {am ? 'የእኛ ትዝታዎች ማስተዳደሪያ' : 'Our Memories Gallery'}
+                      </h4>
                     </div>
 
-                    <button
-                      onClick={() => setIsAddingChild(!isAddingChild)}
-                      className="btn btn-pink"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                      {isAddingChild ? 'Cancel Form' : 'Register New Child Profile'}
-                    </button>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="relative w-full sm:max-w-sm">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" aria-hidden="true" />
+                        <input
+                          type="text"
+                          value={childMemorySearch}
+                          onChange={(e) => setChildMemorySearch(e.target.value)}
+                          placeholder={am ? 'ትዝታዎችን ይፈልጉ...' : 'Search memories...'}
+                          className="input pl-9"
+                        />
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setIsAddingChildMemory(!isAddingChildMemory);
+                          resetChildMemoryForm();
+                        }}
+                        className="btn btn-pink w-full sm:w-auto sm:ml-auto"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        {isAddingChildMemory
+                          ? (am ? 'ቅጹን ሰርዝ' : 'Cancel Form')
+                          : (am ? 'አዲስ ትዝታ ጨምር' : 'Add Memory')}
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Add / Edit Child Form */}
-                  {isAddingChild && (
-                    <form onSubmit={handleSaveChildSubmit} className="bg-pink-50/70 p-6 rounded-3xl border border-pink-200 space-y-4 text-sm font-medium shadow-sm">
+                  {/* Add / Edit Memory Form */}
+                  {isAddingChildMemory && (
+                    <form onSubmit={handleAddChildMemorySubmit} className="bg-pink-50/70 p-5 rounded-3xl border border-pink-200 space-y-4 text-sm font-medium shadow-sm">
                       <div className="flex items-center justify-between border-b border-pink-200 pb-3 gap-2">
                         <h4 className="text-sm font-black text-pink-900 flex items-center gap-2">
-                          <Heart className="w-4 h-4 text-pink-600 fill-pink-500" aria-hidden="true" />
-                          {editingChildId ? 'Edit Profile & Photo for Child' : 'Register New Child to Sunday School'}
+                          <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" />
+                          {editingChildMemoryId
+                            ? (am ? 'የትዝታ ፎቶውን ያስተካክሉ' : 'Edit Memory Photo')
+                            : (am ? 'አዲስ የትዝታ ፎቶ ያስቀምጡ' : 'Add a New Memory Photo')}
                         </h4>
                         <button
                           type="button"
-                          onClick={() => {
-                            setIsAddingChild(false);
-                            setEditingChildId(null);
-                          }}
+                          onClick={() => { setIsAddingChildMemory(false); resetChildMemoryForm(); }}
                           className="btn btn-sm min-h-11 btn-secondary text-pink-700 border-pink-200"
                         >
-                          <X className="w-4 h-4" aria-hidden="true" /> Cancel
+                          <X className="w-4 h-4" aria-hidden="true" /> {am ? 'ዝጋ' : 'Close'}
                         </button>
                       </div>
 
-                      {/* Profile Photo Upload Section */}
-                      <div className="bg-white p-4 rounded-2xl border border-pink-200 space-y-3">
-                        <label className="block text-slate-800 font-bold text-sm flex items-center gap-2">
-                          <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" /> Child Profile Photo (Upload from Device)
-                        </label>
-
-                        <div className="flex flex-col sm:flex-row items-center gap-4">
-                          {/* Live Preview Avatar */}
-                          <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-pink-400 bg-slate-100 shrink-0 shadow-card flex items-center justify-center">
-                            {newChildPhotoUrl ? (
-                              <img src={newChildPhotoUrl} alt="Child Profile" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="text-center p-1">
-                                <Baby className="w-8 h-8 text-pink-300 mx-auto" aria-hidden="true" />
-                                <span className="text-[11px] text-slate-400 font-bold block">No Photo</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex-1 space-y-2 w-full">
-                            <label className="flex items-center justify-center gap-2 w-full sm:w-auto border-2 border-dashed border-pink-300 rounded-xl px-4 py-3 bg-pink-50/50 text-pink-700 text-sm font-bold cursor-pointer hover:bg-pink-100/70 transition">
-                              <Camera className="w-4 h-4" aria-hidden="true" />
-                              {newChildPhotoUrl ? 'Choose a Different Photo' : 'Upload Child Photo (JPG / PNG)'}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={handleChildPhotoUpload}
-                              />
-                            </label>
-                            <p className="text-[11px] text-slate-400 font-medium">
-                              Pick a photo from this device — it is saved with the child's profile. No URL and no AI photo needed.
-                            </p>
-                            {newChildPhotoUrl && !cropSrc && (
-                              <div className="flex flex-wrap gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => openCropForPhoto(newChildPhotoUrl)}
-                                  className="btn btn-xs min-h-11 bg-indigo-100 hover:bg-indigo-200 text-indigo-700"
-                                >
-                                  <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> Re-adjust Photo
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setNewChildPhotoUrl('')}
-                                  className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Remove Photo
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Square 1:1 Profile Crop Tool — same photo shape as the Our Children page */}
-                        {cropSrc && (
-                          <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 space-y-4 border border-pink-300/60">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-white text-sm font-bold">Adjust Photo to Square Profile</span>
-                              <span className="text-[11px] text-slate-400">Drag to move • slider to zoom</span>
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row items-center gap-5">
-                              <div
-                                className="relative w-[260px] h-[260px] shrink-0 rounded-2xl overflow-hidden bg-slate-950 touch-none select-none cursor-grab active:cursor-grabbing"
-                                onPointerDown={startCropDrag}
-                                onPointerMove={moveCropDrag}
-                                onPointerUp={endCropDrag}
-                                onPointerCancel={endCropDrag}
-                              >
-                                <img src={cropSrc} alt="Crop preview" draggable={false} className="pointer-events-none absolute" style={getCropStyle()} />
-                                <div className="absolute inset-0 rounded-2xl border-2 border-white/80 pointer-events-none" />
-                                <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/35 pointer-events-none" aria-hidden="true" />
-                                <div className="absolute left-0 right-0 top-1/2 h-px bg-white/35 pointer-events-none" aria-hidden="true" />
-                              </div>
-
-                              <div className="flex-1 w-full space-y-3">
-                                <label className="block text-white text-xs font-bold">
-                                  Zoom: <span className="text-pink-300">{cropZoom.toFixed(2)}x</span>
-                                  <input
-                                    type="range"
-                                    min="100"
-                                    max="350"
-                                    step="1"
-                                    value={Math.round(cropZoom * 100)}
-                                    onChange={(e) => setCropZoom(Math.round(Number(e.target.value)) / 100)}
-                                    className="w-full mt-2 accent-pink-500"
-                                  />
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                  <button type="button" onClick={applyChildCrop} className="btn btn-pink">
-                                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Apply Crop &amp; Use Photo
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => { setCropZoom(1); setCropDrag({ x: 0, y: 0 }); }}
-                                    className="btn btn-sm min-h-11 bg-slate-700 hover:bg-slate-600 text-white"
-                                  >
-                                    Reset
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setCropSrc('')}
-                                    className="btn btn-sm min-h-11 bg-slate-800 hover:bg-slate-700 text-slate-300"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                                <p className="text-[11px] text-slate-400 leading-relaxed">
-                                  The cropped square matches the exact 1:1 photo shape shown on the Our Children page — the face stays centered and is never cut off.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label htmlFor="child-name" className="label">Child Name</label>
+                          <label htmlFor="child-mem-title" className="label">{am ? 'የፎቶ ርዕስ' : 'Photo Title'}</label>
                           <input
-                            id="child-name"
+                            id="child-mem-title"
                             type="text" required
-                            value={newChildName}
-                            onChange={(e) => setNewChildName(e.target.value)}
-                            placeholder="e.g. Bethlehem Abebe"
+                            value={newChildMemTitle}
+                            onChange={(e) => setNewChildMemTitle(e.target.value)}
+                            placeholder={am ? 'ለምሳሌ፡ የእሁድ የመዝሙር ጊዜ' : 'e.g. Sunday Choir Time'}
                             className="input"
                           />
                         </div>
 
                         <div>
-                          <label htmlFor="child-age" className="label">Age</label>
+                          <label htmlFor="child-mem-event" className="label">{am ? 'ክስተት / ምድብ (Filter)' : 'Event / Filter'}</label>
                           <input
-                            id="child-age"
-                            type="number" required
-                            value={newChildAge}
-                            onChange={(e) => setNewChildAge(e.target.value)}
-                            className="input"
+                            id="child-mem-event"
+                            type="text"
+                            list="child-mem-events"
+                            value={newChildMemEvent}
+                            onChange={(e) => setNewChildMemEvent(e.target.value)}
+                            placeholder={am ? 'ለምሳሌ፡ የእሁድ አምልኮ' : 'e.g. Sunday Worship'}
+                            className="input font-semibold"
                           />
-                        </div>
-
-                        <div>
-                          <label htmlFor="child-grade" className="label">Grade Level</label>
-                          <input
-                            id="child-grade"
-                            type="text" required
-                            value={newChildGrade}
-                            onChange={(e) => setNewChildGrade(e.target.value)}
-                            placeholder="e.g. Grade 4"
-                            className="input"
-                          />
+                          <datalist id="child-mem-events">
+                            {childMemoryEvents.map((ev) => (
+                              <option key={ev} value={ev} />
+                            ))}
+                          </datalist>
+                          <p className="text-[11px] text-slate-400 font-medium mt-1">
+                            {am ? 'አዲስ ስም በመጻፍ አዲስ የማጣሪያ ምድብ ይፍጠሩ።' : 'Type a new name to create a new filter.'}
+                          </p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label htmlFor="child-category" className="label">Sunday School Class Group</label>
-                          <div className="input font-semibold flex items-center gap-2 text-slate-700 min-h-11">
-                            <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" aria-hidden="true" />
-                            {language === 'am'
-                              ? (classGroupOf(parseInt(newChildAge, 10)) || CLASS_GROUPS[1]).labelAm
-                              : (classGroupOf(parseInt(newChildAge, 10)) || CLASS_GROUPS[1]).label}
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-1.5">
-                            {language === 'am'
-                              ? 'የክፍል ምድቡ በዕድሜ ነው የሚወሰነው እንጂ በትምህርት ክፍል አይደለም።'
-                              : 'Auto-set from the child age — Sunday school groups are by age range, not school grade.'}
-                          </p>
+                          <label htmlFor="child-mem-date" className="label">{am ? 'ቀን / ጊዜ' : 'Date / Period'}</label>
+                          <input
+                            id="child-mem-date"
+                            type="text"
+                            value={newChildMemDate}
+                            onChange={(e) => setNewChildMemDate(e.target.value)}
+                            placeholder={am ? 'ለምሳሌ፡ ጥር 2026' : 'e.g. January 2026'}
+                            className="input"
+                          />
                         </div>
 
                         <div>
-                          <label htmlFor="child-dream" className="label">Dream Profession</label>
+                          <label htmlFor="child-mem-desc" className="label">{am ? 'መግለጫ' : 'Description'}</label>
                           <input
-                            id="child-dream"
+                            id="child-mem-desc"
                             type="text"
-                            value={newChildDream}
-                            onChange={(e) => setNewChildDream(e.target.value)}
-                            placeholder="e.g. Doctor with Godly Manners / Preacher"
+                            value={newChildMemDesc}
+                            onChange={(e) => setNewChildMemDesc(e.target.value)}
+                            placeholder={am ? 'ስለ ፎቶው አጭር መግለጫ' : 'Short description of the photo'}
                             className="input"
                           />
                         </div>
                       </div>
 
-                      <div>
-                        <label htmlFor="child-verse" className="label">Favorite Bible Verse</label>
-                        <input
-                          id="child-verse"
-                          type="text"
-                          value={newChildVerse}
-                          onChange={(e) => setNewChildVerse(e.target.value)}
-                          placeholder="e.g. Jeremiah 29:11"
-                          className="input"
-                        />
+                      <div className="rounded-2xl border border-pink-200 bg-white p-4 space-y-2">
+                        <span className="label flex items-center gap-1.5">
+                          <Camera className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'የትዝታ ፎቶ (ይስቀሉ)' : 'Memory Photo (Upload)'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="w-28 aspect-4/3 rounded-lg overflow-hidden border border-pink-200 bg-slate-100 flex items-center justify-center shrink-0">
+                            {newChildMemImage ? (
+                              <img src={newChildMemImage} alt="Memory preview" className="w-full h-full object-cover" />
+                            ) : (
+                              <ImageIcon className="w-6 h-6 text-slate-300" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="btn btn-pink cursor-pointer !mb-0">
+                              {newChildMemImage ? (am ? 'ሌላ ፎቶ ምረጥ' : 'Choose Different Photo') : (am ? 'ፎቶ ምረጥ' : 'Choose Photo')}
+                              <input type="file" accept="image/*" className="hidden" onChange={handleChildMemoryPhotoUpload} />
+                            </label>
+                            {newChildMemImage && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openMemCropForPhoto(newChildMemImage)}
+                                  className="btn btn-xs min-h-11 bg-pink-100 hover:bg-pink-200 text-pink-700"
+                                >
+                                  <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Adjust'}
+                                </button>
+                                <button type="button" onClick={() => setNewChildMemImage('')} className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700">
+                                  {am ? 'አስወግድ' : 'Remove'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          {am
+                            ? 'ፎቶው በመነሻው ገጽ ላይ እንደሚታየው 4:3 ቅርጽ ይቀረጻል። ከመመዝገብዎ በፊት «አስተካክል» ይጫኑ።'
+                            : 'Photo is framed 4:3 exactly like the Our Memories card. Press “Adjust” to zoom and reposition before saving.'}
+                        </p>
                       </div>
 
-                      <div>
-                        <label htmlFor="child-hobby" className="label">Favorite Hobby &amp; Activities</label>
-                        <textarea
-                          id="child-hobby"
-                          rows={2}
-                          value={newChildHobby}
-                          onChange={(e) => setNewChildHobby(e.target.value)}
-                          placeholder="e.g. Singing in the choir, reading storybooks, playing football..."
-                          className="textarea"
-                        />
-                      </div>
-
-                      <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsAddingChild(false);
-                            setEditingChildId(null);
-                          }}
-                          className="btn btn-secondary w-full sm:w-auto"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="btn btn-pink w-full sm:w-auto whitespace-normal"
-                        >
+                      <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
+                        <button type="submit" className="btn btn-pink w-full sm:w-auto">
                           <Save className="w-4 h-4" aria-hidden="true" />
-                          {editingChildId ? 'Save Updated Profile & Photo' : 'Save Child Profile to Database'}
+                          {editingChildMemoryId
+                            ? (am ? 'ለውጦቹን አስቀምጥ' : 'Save Changes')
+                            : (am ? 'ትዝታውን አስቀምጥ' : 'Save Memory Photo')}
                         </button>
                       </div>
                     </form>
                   )}
 
-                  {/* Children List Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {filteredChildren.map((c) => {
-                      const displayPhoto = c.photoUrl || ethiopiaKidsLearning;
-                      return (
-                        <div key={c.id} className="card card-hover p-4 flex flex-col justify-between space-y-3">
-                          <div className="space-y-3">
-                            <div className="flex items-center gap-3">
-                              {/* Photo Avatar */}
-                              <div className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300 shadow-card">
-                                <img
-                                  src={displayPhoto}
-                                  alt={c.name}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    (e.target as HTMLImageElement).src = ethiopiaKidsLearning;
-                                  }}
-                                />
-                              </div>
-
-                              <div className="flex-1 min-w-0">
-                                <h5 className="font-black text-sm text-slate-900 truncate">{c.name}</h5>
-                                <span className="badge-pink mt-0.5 !px-2 !py-0.5">
-                                  {c.grade} • Age {c.age}
-                                </span>
-                              </div>
-                            </div>
-
-                            <p className="text-sm text-slate-600 font-medium leading-relaxed">
-                              <strong>Dream:</strong> {c.dream}
+                  {/* Memory photo adjustment (4:3 preview matching the main page) */}
+                  {memCropSrc && (
+                    <div className="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                      <div className="bg-white rounded-3xl w-full max-w-md p-4 sm:p-5 space-y-4 shadow-2xl">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-black text-slate-900">
+                              {am ? 'ፎቶውን ያስተካክሉ' : 'Adjust Photo'}
                             </p>
-
-                            {c.favoriteVerse?.trim() && (
-                              <p className="text-[12px] text-slate-500 italic">
-                                &quot;{c.favoriteVerse}&quot;
-                              </p>
-                            )}
-
-                            <p className="text-[12px] text-slate-500 font-medium line-clamp-2">
-                              {c.hobby?.trim()}
+                            <p className="text-xs text-slate-500 font-medium">
+                              {am
+                                ? 'ይጎትቱ እና ያስፋፉ — በመነሻ ገጹ ላይ እንደሚታየው 4:3 ቅርጽ።'
+                                : 'Drag to move and zoom to fit — 4:3, exactly as it appears on the Our Memories page.'}
                             </p>
                           </div>
-
-                          <div className="pt-3 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2">
-                            <span className="text-[11px] text-slate-500 font-bold truncate max-w-[120px]">{classGroupOf(c.age)?.short || '—'}</span>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                onClick={() => handleStartEditChild(c)}
-                                className="btn btn-xs min-h-11 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                                title="Edit Child Profile & Photo"
-                              >
-                                <Edit2 className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" /> Edit
-                              </button>
-
-                              {onDeleteChild && (
-                                <button
-                                  onClick={() => {
-                                    if (confirm(`Remove child ${c.name} from roster?`)) {
-                                      onDeleteChild(c.id);
-                                    }
-                                  }}
-                                  className="btn btn-xs min-h-11 bg-red-100 hover:bg-red-200 text-red-800 border border-red-300"
-                                  title="Delete Child Profile"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5 text-red-700" aria-hidden="true" /> Delete
-                                </button>
-                              )}
-                            </div>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setMemCropSrc('')}
+                            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 shrink-0"
+                            aria-label={am ? 'ዝጋ' : 'Cancel'}
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
                         </div>
-                      );
-                    })}
+
+                        <div
+                          className="relative w-full aspect-4/3 overflow-hidden rounded-2xl bg-slate-900 touch-none cursor-move select-none"
+                          onPointerDown={startMemCropDrag}
+                          onPointerMove={moveMemCropDrag}
+                          onPointerUp={endMemCropDrag}
+                          onPointerCancel={endMemCropDrag}
+                        >
+                          <img
+                            src={memCropSrc}
+                            alt=""
+                            draggable={false}
+                            className="absolute max-w-none select-none pointer-events-none"
+                            style={getMemCropStyle()}
+                          />
+                          <div className="absolute inset-0 ring-1 ring-inset ring-white/20 rounded-2xl pointer-events-none" aria-hidden="true" />
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            {am ? 'ማሳደግ' : 'Zoom'}
+                          </span>
+                          <input
+                            type="range"
+                            min="1"
+                            max="3"
+                            step="0.01"
+                            value={memCropZoom}
+                            onChange={(e) => setMemCropZoom(parseFloat(e.target.value))}
+                            className="flex-1 accent-pink-600"
+                            aria-label={am ? 'ማሳደግ' : 'Zoom'}
+                          />
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-2 sm:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setMemCropSrc('')}
+                            className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 w-full sm:w-auto"
+                          >
+                            {am ? 'ሰርዝ' : 'Cancel'}
+                          </button>
+                          <button type="button" onClick={applyMemCrop} className="btn btn-pink w-full sm:w-auto">
+                            <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {am ? 'ተግብር' : 'Apply & Use Photo'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Child Memory Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    {filteredChildMemories.map((m) => (
+                      <div key={m.id} className="card overflow-hidden flex flex-col justify-between">
+                        <div className="relative">
+                          <img src={m.image} alt={m.title} className="w-full aspect-4/3 object-cover" />
+                          <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md">
+                            {m.event}
+                          </span>
+                        </div>
+                        <div className="p-3 space-y-1 text-left">
+                          <h5 className="font-bold text-sm text-slate-900 pt-1">{m.title}</h5>
+                          <p className="text-[12px] text-slate-500 line-clamp-2">{m.description}</p>
+                          <p className="text-[11px] text-slate-400">{m.date}</p>
+                        </div>
+                        <div className="p-3 pt-0 flex flex-wrap justify-between items-center gap-2 border-t border-slate-100">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => toggleChildrenMemoryPin(m.id)}
+                              className={`btn btn-xs min-h-11 ${m.pinned ? 'text-amber-600 bg-amber-50 hover:bg-amber-100' : 'text-slate-500 bg-slate-50 hover:bg-slate-100'}`}
+                            >
+                              <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                              {m.pinned ? (am ? 'ተሰክቷል' : 'Pinned') : (am ? 'ሰካ' : 'Pin')}
+                            </button>
+                            <button
+                              onClick={() => startEditChildMemory(m)}
+                              className="btn btn-xs min-h-11 text-indigo-600 bg-indigo-50 hover:bg-indigo-100"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Edit'}
+                            </button>
+                          </div>
+                          <button
+                            onClick={() => {
+                              if (confirm(am ? 'ይህን የትዝታ ፎቶ ያጥፉ?' : 'Delete this memory photo?')) {
+                                removeChildrenMemory(m.id);
+                              }
+                            }}
+                            className="btn btn-xs min-h-11 text-red-600 bg-red-50 hover:bg-red-100"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አጥፋ' : 'Delete'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {filteredChildMemories.length === 0 && (
+                      <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                        <Camera className="w-9 h-9 text-slate-300 mx-auto" aria-hidden="true" />
+                        <p className="text-sm font-semibold text-slate-500 mt-3">
+                          {am ? 'እስካሁን የትዝታ ፎቶ የለም።' : 'No memory photos yet.'}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {am ? 'ከላይ «አዲስ ትዝታ ጨምር» ይጫኑ።' : 'Click “Add Memory” above to add the first one.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Manage Filter Events */}
+                  <div className="card p-5 space-y-3 text-left">
+                    <div>
+                      <h5 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Edit2 className="w-4 h-4 text-pink-600" aria-hidden="true" />
+                        {am ? 'የማጣሪያ ክስተቶችን አስተዳድር' : 'Manage Filter Events'}
+                      </h5>
+                      <p className="text-xs text-slate-500">
+                        {am ? 'የእያንዳንዱን የማጣሪያ ስም ቀይረው ሁሉንም ተዛማጅ ፎቶዎች በአንድ ጊዜ ያስተካክሉ።' : 'Rename any filter to update every matching memory at once.'}
+                      </p>
+                    </div>
+                    {childMemoryEvents.length === 0 ? (
+                      <p className="text-xs text-slate-400">{am ? 'እስካሁን ክስተት የለም።' : 'No events yet.'}</p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {childMemoryEvents.map((ev) => (
+                          <form
+                            key={ev}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const data = new FormData(e.currentTarget);
+                              handleRenameEvent(ev, String(data.get('event') || ''));
+                            }}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              name="event"
+                              defaultValue={ev}
+                              className="input flex-1"
+                              aria-label={am ? 'የማጣሪያ ስም' : 'Filter name'}
+                            />
+                            <button type="submit" className="btn btn-sm min-h-11 btn-secondary">
+                              <Save className="w-4 h-4" aria-hidden="true" /> {am ? 'አስቀምጥ' : 'Rename'}
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1844,9 +1896,6 @@ export default function AdminDashboard({
                             onOpen={() => openDonorRowDetail(entry)}
                             onVerify={entry.proof && entry.proof.status !== 'verified' && onUpdatePaymentProof
                               ? () => onUpdatePaymentProof({ ...(entry.proof as PaymentProof), status: 'verified' })
-                              : undefined}
-                            onAddToTotal={entry.proof && entry.proof.status === 'verified' && !entry.proof.countedInTotal
-                              ? () => creditProofsToTotal([entry.proof as PaymentProof])
                               : undefined}
                             onDelete={
                               entry.source === 'donation' && entry.donation
@@ -2126,7 +2175,7 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
                       </div>
                       <div className="rounded-2xl border border-slate-200 p-4 space-y-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Official Email</p>
-                        <p className="font-black text-slate-900 text-base break-all">mmwsundayschool@gmail.com</p>
+                        <p className="font-black text-slate-900 text-base break-all">admin@mmwnextgen.com</p>
                         <p className="text-xs text-slate-500">Used on the Contact Us page and website footer.</p>
                       </div>
                       <div className="rounded-2xl border border-slate-200 p-4 space-y-1 sm:col-span-2">
@@ -2162,6 +2211,7 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
 
             </div>
 
+          </div>
         </div>
 
         {/* Donor / member detail popup (screenshot + other information) */}

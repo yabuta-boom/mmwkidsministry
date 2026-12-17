@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, Navigation } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, Navigation, Copy, Check, Loader2, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
+import { sendContactMessage } from '../api';
+
+const CONTACT_EMAIL = 'admin@mmwnextgen.com';
 
 export default function ContactPage() {
   const { t, language } = useLanguage();
@@ -12,21 +15,71 @@ export default function ContactPage() {
   const [subject, setSubject] = useState('General Inquiry');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(CONTACT_EMAIL);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = CONTACT_EMAIL;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // Clipboard unavailable; the email is still visible and selectable.
+      }
+      document.body.removeChild(textarea);
+    }
+    setCopiedEmail(true);
+    window.setTimeout(() => setCopiedEmail(false), 2000);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !message.trim()) return;
+    if (!fullName.trim() || !message.trim()) {
+      setSubmitError(
+        language === 'am'
+          ? 'እባክዎ ስምዎንና መልእክትዎን ይሙሉ።'
+          : 'Please fill in your name and message.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+    const result = await sendContactMessage({
+      name: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      subject,
+      message: message.trim(),
+    });
+    setSubmitting(false);
+
+    if (!result.ok) {
+      setSubmitError(
+        language === 'am'
+          ? 'መልእክቱን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ ወይም በቀጥታ ወደ admin@mmwnextgen.com ይጻፉ።'
+          : (result.error || 'We could not send your message right now. Please try again.')
+      );
+      return;
+    }
+
     setSubmitted(true);
-    setTimeout(() => {
-      setFullName('');
-      setEmail('');
-      setPhone('');
-      setMessage('');
-    }, 1000);
+    setFullName('');
+    setEmail('');
+    setPhone('');
+    setMessage('');
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pt-6 pb-10 sm:py-14 px-4 sm:px-6 lg:px-8 text-left">
+    <div className="min-h-screen bg-slate-50/60 pt-4 pb-10 sm:pt-10 sm:pb-14 px-4 sm:px-6 lg:px-8 text-left">
       <div className="max-w-7xl mx-auto space-y-10">
 
         {/* Page Header */}
@@ -38,9 +91,6 @@ export default function ContactPage() {
               <>Get in Touch with Our <span className="text-indigo-600">Sunday School Team</span></>
             )}
           </h1>
-          <p className="text-base text-slate-600 leading-relaxed font-normal max-w-2xl mx-auto">
-            {t('contact.subtitle')}
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -89,19 +139,29 @@ export default function ContactPage() {
                 <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <Mail className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2 flex-1 min-w-0">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-600">{t('contact.email_title')}</span>
-                  <a
-                    href="mailto:mmwsundayschool@gmail.com"
-                    className="text-base font-black text-slate-900 hover:text-amber-700 break-all transition-colors"
-                  >
-                    mmwsundayschool@gmail.com
-                  </a>
-                  <p className="text-sm text-slate-600 font-medium break-all">
-                    {language === 'am' ? 'አስተዳዳሪ፡' : 'Admin:'}{' '}
-                    <a href="mailto:mmwsundayschool@gmail.com" className="underline decoration-slate-300 hover:decoration-amber-400 hover:text-amber-700 transition-colors">
-                      mmwsundayschool@gmail.com
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href="mailto:admin@mmwnextgen.com"
+                      className="text-base font-black text-slate-900 hover:text-amber-700 break-all transition-colors"
+                    >
+                      admin@mmwnextgen.com
                     </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer min-h-9"
+                      aria-label={language === 'am' ? 'የኢሜይል አድራሻ ቅዳ' : 'Copy email address'}
+                    >
+                      {copiedEmail ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                      {copiedEmail ? (language === 'am' ? 'ተቀድቷል' : 'Copied') : (language === 'am' ? 'ቅዳ' : 'Copy')}
+                    </button>
+                  </div>
+                  <p className="text-sm text-slate-600 font-medium leading-relaxed">
+                    {language === 'am'
+                      ? 'የአስተዳዳሪ ኢሜይል — ከዚህ ገጽ የሚላኩ መልእክቶች ይህንን አድራሻ ይደርሳሉ።'
+                      : 'Admin inbox — messages sent from this page are delivered here.'}
                   </p>
                 </div>
               </div>
@@ -146,7 +206,9 @@ export default function ContactPage() {
                   {language === 'am' ? 'ስለተገናኙን እናመሰግናለን!' : 'Thank You for Reaching Out!'}
                 </h3>
                 <p className="text-sm text-emerald-800 font-medium max-w-md mx-auto leading-relaxed">
-                  {language === 'am' ? 'መልእክትዎ ደርሶናል፤ እግዚአብሔር አብዝቶ ይባርክዎት!' : 'Your message has been received by Meshualkia Sunday School Office. May God richly bless you!'}
+                  {language === 'am'
+                    ? 'መልእክትዎ ወደ admin@mmwnextgen.com ተልኳል፤ እግዚአብሔር አብዝቶ ይባርክዎት!'
+                    : 'Your message has been sent to admin@mmwnextgen.com. Our church office will review it and reply soon. May God richly bless you!'}
                 </p>
                 <button onClick={() => setSubmitted(false)} className="btn btn-success">
                   {language === 'am' ? 'ሌላ መልእክት ላክ' : 'Send Another Message'}
@@ -224,10 +286,27 @@ export default function ContactPage() {
                   />
                 </div>
 
+                {submitError && (
+                  <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-semibold text-red-700 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 <div className="pt-2 flex justify-end">
-                  <button type="submit" className="btn btn-lg btn-primary">
-                    <Send className="w-4 h-4" aria-hidden="true" />
-                    {t('contact.form.btn')}
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="btn btn-lg btn-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Send className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    {submitting
+                      ? (language === 'am' ? 'በመላክ ላይ...' : 'Sending...')
+                      : t('contact.form.btn')}
                   </button>
                 </div>
 

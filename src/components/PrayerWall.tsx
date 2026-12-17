@@ -75,7 +75,7 @@ export default function PrayerWall({ prayers, onAddPrayer, onLikePrayer }: Praye
   };
 
   return (
-    <section className="pt-6 sm:pt-10 pb-10 sm:pb-16 bg-white border-b border-slate-200/60" id="prayers">
+    <section className="pt-4 sm:pt-8 pb-10 sm:pb-16 bg-white border-b border-slate-200/60" id="prayers">
       <div className="container-app">
 
         {/* Section Header */}

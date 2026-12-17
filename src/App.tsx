@@ -6,7 +6,6 @@ import Footer from './components/Footer';
 import FloatingLanguageButton from './components/FloatingLanguageButton';
 
 const TrustGovernanceSection = lazy(() => import('./components/TrustGovernanceSection'));
-const MemorySection = lazy(() => import('./components/MemorySection'));
 const DonationCenter = lazy(() => import('./components/DonationCenter'));
 const PrayerWall = lazy(() => import('./components/PrayerWall'));
 const MembershipPortal = lazy(() => import('./components/MembershipPortal'));
@@ -21,6 +20,7 @@ import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
+import { getAdminSession, loginAdmin, logoutAdmin } from './api';
 
 function SuspenseLoader({ modal = false }: { modal?: boolean }) {
   return (
@@ -55,7 +55,63 @@ export default function App() {
   // Membership & Admin state
   const [isMembershipOpen, setIsMembershipOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
+  const [adminSessionEmail, setAdminSessionEmail] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<MemberUser | null>(null);
+
+  // Check the server-side admin session on load.
+  useEffect(() => {
+    let mounted = true;
+    getAdminSession().then((session) => {
+      if (!mounted) return;
+      setAdminSessionEmail(session.authenticated ? (session.email || 'admin') : null);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // While the dashboard is open, re-check the server session and close it if expired.
+  useEffect(() => {
+    if (!isAdminOpen) return;
+    let active = true;
+    const verify = async () => {
+      const session = await getAdminSession();
+      if (active && !session.authenticated) {
+        setAdminSessionEmail(null);
+        setIsAdminOpen(false);
+      }
+    };
+    void verify();
+    const onFocus = () => { void verify(); };
+    window.addEventListener('focus', onFocus);
+    const timer = window.setInterval(() => { void verify(); }, 5 * 60 * 1000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(timer);
+    };
+  }, [isAdminOpen]);
+
+  const handleAdminLogin = async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+    const result = await loginAdmin(email, password);
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+    const session = await getAdminSession();
+    if (!session.authenticated) {
+      return { ok: false, error: 'Could not verify the admin session. Please try again.' };
+    }
+    setAdminSessionEmail(session.email || result.email || email);
+    setIsMembershipOpen(false);
+    setIsAdminOpen(true);
+    return { ok: true };
+  };
+
+  const handleAdminLogout = async () => {
+    await logoutAdmin();
+    setAdminSessionEmail(null);
+    setIsAdminOpen(false);
+  };
 
   // Quick pre-filled states for child sponsorships / roadway buttons
   const [preFilledDonation, setPreFilledDonation] = useState<{
@@ -96,6 +152,19 @@ export default function App() {
       }
     }
   }, []);
+
+  // Totals are derived ONLY from approved (verified) screenshots minus recorded
+  // expenses. There are no manually-edited counters anywhere in the app.
+  const approvedProofs = paymentProofs.filter((p) => p.status === 'verified' && !!p.screenshot);
+  const approvedProofTotal = approvedProofs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const recordedExpenseTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const computedTotalRaised = Math.max(0, approvedProofTotal - recordedExpenseTotal);
+  const computedDonorCount = approvedProofs.length;
+
+  useEffect(() => {
+    setTotalRaised(computedTotalRaised);
+    setDonorCount(computedDonorCount);
+  }, [computedTotalRaised, computedDonorCount]);
 
   const saveToStorage = (
     newTotal: number,
@@ -335,9 +404,7 @@ export default function App() {
         {/* TAB 2: OUR CHILDREN PAGE (CLASS PROFILES - NO DONATIONS) */}
         {activeTab === 'children' && (
           <Suspense fallback={<SuspenseLoader />}>
-            <OurChildrenPage childrenList={childrenList} />
-            {/* Memories / photo gallery merged into Our Children tab */}
-            <MemorySection />
+            <OurChildrenPage />
           </Suspense>
         )}
 
@@ -350,13 +417,6 @@ export default function App() {
                 scrollToDonate();
               }}
             />
-          </Suspense>
-        )}
-
-        {/* TAB 4: MEMORIES GALLERY PAGE */}
-        {activeTab === 'memories' && (
-          <Suspense fallback={<SuspenseLoader />}>
-            <MemorySection />
           </Suspense>
         )}
 
@@ -423,10 +483,7 @@ export default function App() {
         <MembershipPortal
           isOpen={isMembershipOpen}
           onClose={() => setIsMembershipOpen(false)}
-          onOpenAdmin={() => {
-            setIsMembershipOpen(false);
-            setIsAdminOpen(true);
-          }}
+          onAdminLogin={handleAdminLogin}
           onSubmitRequest={handleAddMembershipRequest}
           onUpdateRequest={handleUpdateMembershipRequest}
           membershipRequests={membershipRequests}
@@ -438,9 +495,11 @@ export default function App() {
 
       {/* Central Admin Control Panel Modal */}
       <Suspense fallback={<SuspenseLoader modal />}>
+        {isAdminOpen && adminSessionEmail && (
         <AdminDashboard
           isOpen={isAdminOpen}
           onClose={() => setIsAdminOpen(false)}
+          onLogout={handleAdminLogout}
           totalRaised={totalRaised}
           onUpdateTotalRaised={handleUpdateTotalRaised}
           donorCount={donorCount}
@@ -470,6 +529,7 @@ export default function App() {
             setActiveTab(tab as any);
           }}
         />
+        )}
       </Suspense>
 
     </div>

@@ -5,7 +5,7 @@ import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
   Heart, School, Coins, Copy, Check, ImagePlus, CheckCircle2,
-  Landmark, ShieldCheck, Info, AlertCircle
+  Landmark, ShieldCheck, AlertCircle
 } from 'lucide-react';
 
 interface DonationCenterProps {
@@ -33,7 +33,7 @@ const MINISTRY_ACCOUNTS = [
     icon: Landmark,
     label: 'Awash Bank',
     account: '013521609275000',
-    name: 'Meshualkia Full Gospel Church',
+    name: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
     note: 'Send via Awash International mobile app.',
     amNote: 'በአዋሽ ኢንተርናሽናል ሞባይል መተግበሪያ ይላኩ።',
   },
@@ -42,7 +42,7 @@ const MINISTRY_ACCOUNTS = [
     icon: Landmark,
     label: 'Berhan Bank',
     account: '1600160000960',
-    name: 'Full Gospel Church',
+    name: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
     note: 'Send via Berhan Bank mobile app.',
     amNote: 'በብርሃን ባንክ ሞባይል መተግበሪያ ይላኩ።',
   },
@@ -162,73 +162,41 @@ export default function DonationCenter({
   ];
 
   const stepLabel = 'block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2';
+  const steps = language === 'am'
+    ? ['ምድብ', 'መጠን', 'የባንክ ዝውውር', 'ማስረጃ']
+    : ['Category', 'Amount', 'Bank transfer', 'Upload proof'];
 
   return (
     <section className="bg-slate-50/60 border-b border-slate-200/60">
-      <div className="container-app pt-6 sm:pt-10 pb-10 sm:pb-14">
+      <div className="container-app pt-4 sm:pt-8 pb-10 sm:pb-14">
 
-        <div className="text-center space-y-3 sm:space-y-4 mb-6 sm:mb-8 max-w-3xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+        <div className="text-center space-y-2 mb-5 sm:mb-7 max-w-3xl mx-auto">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
             {language === 'am' ? 'የስጦታ መንገድ' : 'How to Give'}
           </h2>
-          <p className="text-muted max-w-xl mx-auto text-base">
+          <p className="text-sm text-slate-500 font-medium max-w-2xl mx-auto">
             {language === 'am'
-              ? 'ለመስጠት እነዚህን 4 ቀላል እርምጃዎች ይከተሉ።'
-              : 'Follow these 4 simple steps to give.'}
+              ? 'ምድብ ይምረጡ፣ ወደ ኦፊሴላዊ የባንክ ሂሳባችን ይላኩ፣ ከዚያ ደረሰኙን ይስቀሉ።'
+              : 'Pick a category, send to our official bank account, then upload your receipt.'}
           </p>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 text-left mt-5 sm:mt-6">
-            {[
-              {
-                n: '1',
-                en: 'Choose a Category',
-                am: 'የስጦታ ዓላማ ይምረጡ',
-                dEn: 'Pick which project to support.',
-                dAm: 'የምትደግፉትን ፕሮጀክት ይምረጡ።',
-                color: 'text-pink-600 bg-pink-50 border-pink-200',
-              },
-              {
-                n: '2',
-                en: 'Copy Bank Details',
-                am: 'የባንክ ቁጥር ይቅዱ',
-                dEn: 'Copy our official account number.',
-                dAm: 'የእኛን ኦፊሴላዊ የባንክ ቁጥር ይቅዱ።',
-                color: 'text-indigo-600 bg-indigo-50 border-indigo-200',
-              },
-              {
-                n: '3',
-                en: 'Send From Mobile Bank',
-                am: 'በሞባይል ባንክ ይላኩ',
-                dEn: 'Open your banking app and send the money.',
-                dAm: 'የባንክ መተግበሪያዎን ይክፈቱ እና ገንዘቡን ይላኩ።',
-                color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
-              },
-              {
-                n: '4',
-                en: 'Upload Screenshot (Required)',
-                am: 'ስክሪንሾት ይስቀሉ (አስናገር)',
-                dEn: 'Required. The screenshot is the only way finance can verify your transfer and release your money.',
-                dAm: 'አስናገር ነው። ፋይናንስ ቢሮው የገንዘብዎን ውጤት ለማረጋገጥ እና ክፍያ ለመስጠት የሚችል ብቻ ስክሪንሾቱ ነው።',
-                color: 'text-amber-600 bg-amber-50 border-amber-200',
-              },
-            ].map((s) => (
-              <div key={s.n} className={`rounded-2xl border p-3 sm:p-4 flex flex-col items-start gap-1.5 sm:gap-2 ${s.color.split(' ').slice(1).join(' ')}`}>
-                <span className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-white text-xs sm:text-sm ${s.n === '1' ? 'bg-pink-500' : s.n === '2' ? 'bg-indigo-600' : s.n === '3' ? 'bg-emerald-500' : 'bg-amber-500'}`}>
-                  {s.n}
+          <ol className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-3" aria-label={language === 'am' ? 'የስጦታ ደረጃዎች' : 'Giving steps'}>
+            {steps.map((step, i) => (
+              <li key={step} className="flex flex-col items-center gap-1.5 text-center">
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900 text-white text-[11px] sm:text-xs font-black flex items-center justify-center tabular-nums">
+                  {i + 1}
                 </span>
-                <span className="font-bold text-slate-900 text-[12px] sm:text-sm leading-tight">{language === 'am' ? s.am : s.en}</span>
-                <span className="hidden sm:block text-xs text-slate-500 font-normal">{language === 'am' ? s.dAm : s.dEn}</span>
-              </div>
+                <span className="text-[10px] sm:text-xs font-bold text-slate-600 leading-tight">{step}</span>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
 
         <div className="max-w-4xl mx-auto card rounded-3xl overflow-hidden">
-          <form onSubmit={handleSubmit} className="p-4 sm:p-10 space-y-7 sm:space-y-10 text-left">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-7 space-y-5 sm:space-y-6 text-left">
 
             {/* Step 1: Designation */}
             <div className="space-y-4">
-              <span className={stepLabel}>1. {language === 'am' ? 'የስጦታ ዓላማ ይምረጡ' : 'Choose which category to support'}</span>
+              <span className={stepLabel}>1. {language === 'am' ? 'ምድብ' : 'Category'}</span>
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {goals.map(({ id, icon: Icon, activeClass, label }) => (
                   <button
@@ -252,11 +220,11 @@ export default function DonationCenter({
 
             {/* Step 2: Amount & Donor details */}
             <div className="space-y-4">
-              <span className={stepLabel}>2. {language === 'am' ? 'መጠን እና ስምዎ' : 'Amount and your details'}</span>
+              <span className={stepLabel}>2. {language === 'am' ? 'መጠንና ዝርዝር' : 'Amount & details'}</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="give-amount" className="label">{language === 'am' ? 'መጠን' : 'Amount'}</label>
+                  <div className="flex items-center justify-between gap-2 min-h-10">
+                    <label htmlFor="give-amount" className="label !mb-0">{language === 'am' ? 'መጠን' : 'Amount'}</label>
                     <div
                       className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-slate-100 border border-slate-200"
                       role="group"
@@ -299,7 +267,9 @@ export default function DonationCenter({
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="give-name" className="label">{language === 'am' ? 'ሙሉ ስም' : 'Full Name'}</label>
+                  <div className="flex items-center min-h-10">
+                    <label htmlFor="give-name" className="label !mb-0">{language === 'am' ? 'ሙሉ ስም' : 'Full Name'}</label>
+                  </div>
                   <input
                     id="give-name"
                     type="text"
@@ -342,7 +312,7 @@ export default function DonationCenter({
 
             {/* Step 3: Ministry accounts & manual payment */}
             <div className="space-y-4">
-              <span className={stepLabel}>3. {language === 'am' ? 'የስጦታ ቁጥር ይምረጡና ይላኩ' : 'Choose an account, copy it, and send the money'}</span>
+              <span className={stepLabel}>3. {language === 'am' ? 'የባንክ ዝውውር' : 'Bank transfer'}</span>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 {MINISTRY_ACCOUNTS.map((acc) => {
@@ -410,24 +380,21 @@ export default function DonationCenter({
                   <span className="font-bold text-slate-800">{language === 'am' ? 'የባለፓምፕ ስም' : 'Account Name'}:</span> {activeAccount.name}
                 </div>
 
-                <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-4 text-sm text-indigo-900 flex gap-2.5">
-                  <Info className="w-4 h-4 shrink-0 text-indigo-500 mt-0.5" aria-hidden="true" />
-                  <p>
-                    {language === 'am'
-                      ? 'ከላይ ያለውን ቁጥር ቅድመው ወደ ሞባይል ባንክዎ ይሂዱ፣ ገንዘቡን ይላኩ፣ ከዚያም የልገሳ ማስረጃ ስክሪንሾት ይቅርብ።'
-                      : 'Copy this number, go to your mobile banking app, send the money to this account, then take a screenshot of the donation confirmation and upload it below.'}
-                  </p>
-                </div>
+                <p className="text-xs text-slate-500">
+                  {language === 'am'
+                    ? 'ገንዘቡን ወደዚህ ሂሳብ ይላኩ፣ ከዚያ ስክሪንሾቱን ከታች ይስቀሉ።'
+                    : 'Send to this account, then upload the screenshot below.'}
+                </p>
               </div>
             </div>
 
             {/* Step 4: Upload proof */}
             <div className="space-y-4">
-              <span className={stepLabel}>4. {language === 'am' ? 'የልገሳ ማስረጃ ስክሪንሾት ይስቀሉ — ያስናገር' : 'Upload your donation proof screenshot — required'}</span>
-              <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              <span className={stepLabel}>4. {language === 'am' ? 'ማስረጃ ይስቀሉ (ያስፈልጋል)' : 'Upload proof (required)'}</span>
+              <p className="text-xs font-semibold text-amber-700">
                 {language === 'am'
-                  ? 'ይህ ስክሪንሾት አስናገር ነው — ያለህም አይችልም። ስክሪንሾት ካልሰገቡ ፋይናንስ ቢሮው የገንዘብዎን ውጤት ማረጋገጥ አይችልም።'
-                  : 'This screenshot is mandatory. Without it our finance office cannot confirm your transfer or release your money — no screenshot means no verification, so please upload it before submitting.'}
+                  ? 'የውል ማረጋገጫ ስክሪንሾት ያስፈልጋል።'
+                  : 'Required to verify your transfer.'}
               </p>
 
               <button
@@ -495,13 +462,6 @@ export default function DonationCenter({
                 ? 'የስጦታ ማስረጃ ያስገቡ'
                 : 'Submit Donation Proof'}
             </button>
-
-            <p className="text-xs text-slate-400 flex items-center justify-center gap-1.5 text-center">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {language === 'am'
-                ? 'የልገሳ ስክሪንሾቱ ለፋይናንስ ቢሮው ይላካል — ያለ ስክሪንሾት ገንዘብዎ አይረጋገጥም።'
-                : 'Your screenshot is the only proof of your transfer — please upload it, or we cannot confirm or process the money.'}
-            </p>
           </form>
         </div>
       </div>
@@ -526,8 +486,8 @@ export default function DonationCenter({
               </h3>
               <p className="text-sm text-slate-500 font-semibold mt-2">
                 {language === 'am'
-                  ? 'የፋይናንስ ቢሮው የልገሳ ማስረጃዎን አጣርቶ በቅርቡ ያረጋግጥልዎታል።'
-                  : 'Our finance office will verify your screenshot. It is the only proof we have, so your money cannot be confirmed without it.'}
+                  ? 'የፋይናንስ ቢሮው ማስረጃዎን በቅርቡ ያረጋግጣል።'
+                  : 'Our finance office will verify your screenshot shortly.'}
               </p>
               <button
                 onClick={() => setShowSuccess(false)}

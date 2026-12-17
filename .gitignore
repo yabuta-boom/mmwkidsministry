@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Server-side secrets (stored outside public_html on the server)
+server/private/config.php

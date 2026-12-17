@@ -225,10 +225,10 @@ export default function Category2SchoolBuildSection({
               <div className="space-y-2">
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  {language === 'am' ? 'የመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን አስተዳደር' : 'Meshualkia Full Gospel Church Governance'}
+                  {language === 'am' ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን አስተዳደር' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church Governance'}
                 </h4>
                 <p className="text-xs text-slate-300 leading-relaxed font-normal">
-                  {language === 'am' ? 'ሁሉም የመሬት ይዞታና የግንባታ ውሎች በመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን ስም በሕጋዊነት የተመዘገቡ ሲሆን፣ ሙሉ ደኅንነትና ተጠያቂነትን ለማረጋገጥ በአካባቢው የበላይ ሽማግሌዎች ቁጥጥር ይደረግባቸዋል።' : 'All land titles and construction contracts are legally registered in the name of Meshualkia Full Gospel Church, audited by local pastoral elders to ensure total security and accountability.'}
+                  {language === 'am' ? 'ሁሉም የመሬት ይዞታና የግንባታ ውሎች በኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ስም በሕጋዊነት የተመዘገቡ ሲሆን፣ ሙሉ ደኅንነትና ተጠያቂነትን ለማረጋገጥ በአካባቢው የበላይ ሽማግሌዎች ቁጥጥር ይደረግባቸዋል።' : 'All land titles and construction contracts are legally registered in the name of Ethiopia Meshualkiya Full Gospel Believer Local Church, audited by local pastoral elders to ensure total security and accountability.'}
                 </p>
               </div>
               <button

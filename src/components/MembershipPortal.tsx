@@ -4,18 +4,17 @@ import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { MembershipRequest } from '../types';
 import { currentCycle, missedCycleKeys } from '../givingCycles';
-import { isAdminCredentials } from '../adminAuth';
 import { FlagIcon } from '../flagIcons';
 import {
   X, Landmark, Copy, Check, User, Building2, Phone, Mail, HandHeart, ShieldCheck,
-  CheckCircle2, ImagePlus, PartyPopper, ArrowLeft, KeyRound, ChevronDown, Eye, EyeOff
+  CheckCircle2, ImagePlus, PartyPopper, ArrowLeft, KeyRound, ChevronDown, Eye, EyeOff, Loader2
 } from 'lucide-react';
 import churchLogo from '../assets/images/efgbc_logo_1637868677.png';
 
 interface MembershipPortalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenAdmin: () => void;
+  onAdminLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   onSubmitRequest: (request: MembershipRequest) => void;
   onUpdateRequest: (request: MembershipRequest) => void;
   membershipRequests: MembershipRequest[];
@@ -26,13 +25,13 @@ const MINISTRY_ACCOUNTS = [
     id: 'awash',
     label: 'Awash Bank',
     account: '013521609275000',
-    name: 'Meshualkia Full Gospel Church',
+    name: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
   },
   {
     id: 'berhan',
     label: 'Berhan Bank',
     account: '1600160000960',
-    name: 'Full Gospel Church',
+    name: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
   },
 ];
 
@@ -143,17 +142,20 @@ type Currency = 'ETB' | 'USD';
 type Frequency = 'monthly' | 'yearly' | 'three_months';
 type GivingLocation = 'ethiopia' | 'foreign';
 
-export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmitRequest, onUpdateRequest, membershipRequests }: MembershipPortalProps) {
+export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubmitRequest, onUpdateRequest, membershipRequests }: MembershipPortalProps) {
   const { language } = useLanguage();
   const am = language === 'am';
 
   const [portalMode, setPortalMode] = useState<'join' | 'login'>('join');
+  const [loginRole, setLoginRole] = useState<'member' | 'admin'>('member');
   const [loggedInMember, setLoggedInMember] = useState<MembershipRequest | null>(null);
   const [loginEmailInput, setLoginEmailInput] = useState('');
   const [loginPhoneInput, setLoginPhoneInput] = useState('');
   const [loginDial, setLoginDial] = useState<string>(() => detectDefaultDial());
   const [showLoginPhone, setShowLoginPhone] = useState(false);
   const [loginError, setLoginError] = useState(false);
+  const [loginErrorMessage, setLoginErrorMessage] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [memberType, setMemberType] = useState<MemberType>('person');
   const [name, setName] = useState('');
@@ -184,10 +186,13 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
   useEffect(() => {
     if (isOpen) {
       setPortalMode('join');
+      setLoginRole('member');
       setLoggedInMember(null);
       setLoginEmailInput('');
       setLoginPhoneInput('');
       setLoginError(false);
+      setLoginErrorMessage(null);
+      setLoginLoading(false);
       setStep(1);
       setMemberType('person');
       setName('');
@@ -266,19 +271,46 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
     return digits;
   };
 
-  const handleMemberLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const emailNorm = loginEmailInput.trim().toLowerCase();
-    const phoneNorm = normalizePhone(loginPhoneInput);
+  const clearLoginError = () => {
+    setLoginError(false);
+    setLoginErrorMessage(null);
+  };
 
-    // The church administrator uses this same form: matching credentials go
-    // straight through to the admin dashboard.
-    if (isAdminCredentials(loginEmailInput, loginPhoneInput)) {
-      setLoginError(false);
-      onOpenAdmin();
+  const handleMemberLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearLoginError();
+
+    if (loginRole === 'admin') {
+      const email = loginEmailInput.trim();
+      if (!email || !loginPhoneInput) {
+        setLoginError(true);
+        setLoginErrorMessage(
+          am ? 'እባክዎ የአስተዳዳሪ ኢሜይልና የይለፍ ቃል ያስገቡ።' : 'Please enter your admin email and password.'
+        );
+        return;
+      }
+      setLoginLoading(true);
+      try {
+        const result = await onAdminLogin(email, loginPhoneInput);
+        if (result.ok) {
+          setLoginError(false);
+          setLoginErrorMessage(null);
+        } else {
+          setLoginError(true);
+          setLoginErrorMessage(
+            result.error || (am
+              ? 'የአስተዳዳሪ ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።'
+              : 'Incorrect administrator email or password. Please try again.')
+          );
+        }
+      } finally {
+        setLoginLoading(false);
+      }
       return;
     }
 
+    const emailNorm = loginEmailInput.trim().toLowerCase();
+    const phoneNorm = normalizePhone(loginPhoneInput);
     const match = (membershipRequests || []).find(
       (r) => (r.email || '').trim().toLowerCase() === emailNorm && normalizePhone(r.phone) === phoneNorm
     );
@@ -375,7 +407,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                   : (am ? 'አባል ይሁኑ' : 'Become a Member')}
               </h3>
               <p className="text-xs text-slate-500 font-medium">
-                {am ? 'የመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን • የሰንበት ትምህርት ቤት አገልግሎት' : 'Meshualkia Full Gospel Church • Sunday School Ministry'}
+                {am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry'}
               </p>
             </div>
           </div>
@@ -407,7 +439,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                     <div className="relative space-y-2.5">
                       <div className="inline-flex items-center gap-1.5 bg-white/15 border border-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
                         <HandHeart className="w-3.5 h-3.5" aria-hidden="true" />
-                        {am ? 'የመሿለኪያ አባል' : 'Meshualkia Kingdom Member'} • {m.id}
+                        {am ? 'የኢትዮጵያ መሿለኪያ አባል' : 'Ethiopia Meshualkiya Kingdom Member'} • {m.id}
                       </div>
                       <h2 className="text-2xl font-extrabold text-white">
                         {am ? `እንኳን ደህና መጡ፣ ${m.name}!` : `Welcome Back, ${m.name}!`}
@@ -590,6 +622,7 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                       setLoginEmailInput('');
                       setLoginPhoneInput('');
                       setLoginError(false);
+                      setLoginErrorMessage(null);
                       setPortalMode('login');
                     }}
                     className="btn btn-secondary w-full"
@@ -638,13 +671,46 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                   <div className="text-center space-y-1.5">
                     <h3 className="text-xl font-extrabold text-slate-900">{am ? 'መግቢያ' : 'Sign In'}</h3>
                     <p className="text-sm text-slate-500 font-medium">
-                      {am ? 'እንደ አባል ወይም እንደ አስተዳዳሪ ይግቡ።' : 'Sign in as a member or as the church administrator.'}
+                      {loginRole === 'admin'
+                        ? (am ? 'የቤተክርስቲያን አስተዳዳሪ መግቢያ።' : 'Church administrator sign in.')
+                        : (am ? 'በተመዘገቡበት ኢሜይልና ስልክ ቁጥር ይግቡ።' : 'Sign in with the email and phone number you registered with.')}
                     </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label={am ? 'የመግቢያ ዓይነት' : 'Sign-in type'}>
+                    <button
+                      type="button"
+                      onClick={() => { setLoginRole('member'); clearLoginError(); }}
+                      aria-pressed={loginRole === 'member'}
+                      className={`min-h-11 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
+                        loginRole === 'member'
+                          ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                          : 'text-slate-500 hover:text-slate-700 border border-transparent'
+                      }`}
+                    >
+                      {am ? 'አባል' : 'Member'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setLoginRole('admin'); clearLoginError(); }}
+                      aria-pressed={loginRole === 'admin'}
+                      className={`min-h-11 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
+                        loginRole === 'admin'
+                          ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                          : 'text-slate-500 hover:text-slate-700 border border-transparent'
+                      }`}
+                    >
+                      {am ? 'አስተዳዳሪ' : 'Admin'}
+                    </button>
                   </div>
 
                   <form onSubmit={handleMemberLogin} className="card p-6 space-y-4">
                     <div>
-                      <label htmlFor="member-login-email" className="label">{am ? 'ኢሜይል አድራሻ' : 'Email Address'} *</label>
+                      <label htmlFor="member-login-email" className="label">
+                        {loginRole === 'admin'
+                          ? (am ? 'የአስተዳዳሪ ኢሜይል' : 'Admin Email')
+                          : (am ? 'ኢሜይል አድራሻ' : 'Email Address')} *
+                      </label>
                       <div className="relative">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                         <input
@@ -652,54 +718,95 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                           type="email"
                           required
                           value={loginEmailInput}
-                          onChange={(e) => { setLoginEmailInput(e.target.value); setLoginError(false); }}
-                          placeholder="you@example.com"
+                          onChange={(e) => { setLoginEmailInput(e.target.value); clearLoginError(); }}
+                          placeholder={loginRole === 'admin' ? 'admin@mmwnextgen.com' : 'you@example.com'}
+                          autoComplete="email"
                           className="input pl-10"
                         />
                       </div>
                     </div>
 
-                    <div>
-                      <label htmlFor="member-login-phone" className="label">{am ? 'ስልክ ቁጥር' : 'Phone Number'} *</label>
-                      <div className="flex gap-2">
-                        <DialCodePicker value={loginDial} onChange={setLoginDial} am={am} />
-                        <div className="relative flex-1 min-w-0">
-                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    {loginRole === 'admin' ? (
+                      <div>
+                        <label htmlFor="member-login-password" className="label">{am ? 'የይለፍ ቃል' : 'Password'} *</label>
+                        <div className="relative">
+                          <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                           <input
-                            id="member-login-phone"
+                            id="member-login-password"
                             type={showLoginPhone ? 'text' : 'password'}
                             required
                             value={loginPhoneInput}
-                            onChange={(e) => { setLoginPhoneInput(e.target.value); setLoginError(false); }}
-                            placeholder={am ? '9 10 000 000' : '910 000 000'}
-                            autoComplete="tel"
+                            onChange={(e) => { setLoginPhoneInput(e.target.value); clearLoginError(); }}
+                            placeholder={am ? 'የይለፍ ቃልዎን ያስገቡ' : 'Enter your password'}
+                            autoComplete="current-password"
                             className="input pl-10 pr-11"
                           />
                           <button
                             type="button"
                             onClick={() => setShowLoginPhone((s) => !s)}
-                            aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
+                            aria-label={showLoginPhone ? (am ? 'የይለፍ ቃሉን ደብቅ' : 'Hide password') : (am ? 'የይለፍ ቃሉን አሳይ' : 'Show password')}
                             className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                           >
                             {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                           </button>
                         </div>
                       </div>
-                      <p className="text-[11px] text-slate-400 font-medium mt-1">
-                        {am ? 'የተመዘገቡበት ስልክ ቁጥርዎን ያስገቡ።' : 'Enter the phone number you registered with.'}
-                      </p>
-                    </div>
-
-                    {loginError && (
-                      <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
-                        {am
-                          ? 'ይህ ኢሜይል እና የይለፍ ቃል አይዛመድም። እንደ አባል የተመዘገቡበት ኢሜይልና ስልክ ይጠቀሙ፤ እንደ አስተዳዳሪ ደግሞ የአስተዳዳሪ መረጃዎችን ይጠቀሙ።'
-                          : 'Email or password not recognized. Use the email & phone number you registered with as a member, or the administrator credentials for the admin dashboard.'}
+                    ) : (
+                      <div>
+                        <label htmlFor="member-login-phone" className="label">{am ? 'ስልክ ቁጥር' : 'Phone Number'} *</label>
+                        <div className="flex gap-2">
+                          <DialCodePicker value={loginDial} onChange={setLoginDial} am={am} />
+                          <div className="relative flex-1 min-w-0">
+                            <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                            <input
+                              id="member-login-phone"
+                              type={showLoginPhone ? 'text' : 'password'}
+                              required
+                              value={loginPhoneInput}
+                              onChange={(e) => { setLoginPhoneInput(e.target.value); clearLoginError(); }}
+                              placeholder={am ? '9 10 000 000' : '910 000 000'}
+                              autoComplete="tel"
+                              className="input pl-10 pr-11"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowLoginPhone((s) => !s)}
+                              aria-label={showLoginPhone ? (am ? 'ስልኩን ደብቅ' : 'Hide phone number') : (am ? 'ስልኩን አሳይ' : 'Show phone number')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              {showLoginPhone ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-400 font-medium mt-1">
+                          {am ? 'የተመዘገቡበት ስልክ ቁጥርዎን ያስገቡ።' : 'Enter the phone number you registered with.'}
+                        </p>
                       </div>
                     )}
 
-                    <button type="submit" className="btn btn-lg btn-primary w-full rounded-xl">
-                      {am ? 'ግባ' : 'Sign In'}
+                    {(loginError || loginErrorMessage) && (
+                      <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700">
+                        {loginErrorMessage || (loginRole === 'admin'
+                          ? (am
+                              ? 'የአስተዳዳሪ ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም። እባክዎ የአስተዳዳሪ ኢሜይልና የይለፍ ቃል ያረጋግጡ።'
+                              : 'Incorrect administrator email or password. Please check the admin email and password and try again.')
+                          : (am
+                              ? 'ኢሜይል ወይም ስልክ ቁጥር አልታወቀም። የተመዘገቡበትን ኢሜይልና ስልክ ቁጥር ይጠቀሙ።'
+                              : 'Email or phone number not recognized. Use the email and phone number you registered with.'))}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loginLoading}
+                      className="btn btn-lg btn-primary w-full rounded-xl disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {loginLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                      {loginLoading
+                        ? (am ? 'በመግባት ላይ...' : 'Signing In...')
+                        : loginRole === 'admin'
+                          ? (am ? 'ወደ አስተዳዳሪ ዳሽቦርድ ግባ' : 'Sign In to Admin Dashboard')
+                          : (am ? 'ግባ' : 'Sign In')}
                     </button>
                   </form>
 
@@ -726,8 +833,8 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed font-normal max-w-md mx-auto">
                   {am
-                    ? `አሁን የመሿለኪያ ኪንግደም አጋርነት አባል ነዎት! ቡድናችን በ${phone} ${activeFrequency.callLabel} ይደውልልዎታል — ስለ ${activeFrequency.label} የመስጫ እቅድዎ ለማስታወስ።`
-                    : `You are now a member of the Meshualkia Kingdom Partnership! Our team will call you at ${phone} ${activeFrequency.callLabel} to remind you about your ${activeFrequency.label} giving plan.`}
+                    ? `አሁን የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ኪንግደም አጋርነት አባል ነዎት! ቡድናችን በ${phone} ${activeFrequency.callLabel} ይደውልልዎታል — ስለ ${activeFrequency.label} የመስጫ እቅድዎ ለማስታወስ።`
+                    : `You are now a member of the Ethiopia Meshualkiya Full Gospel Believer Local Church Kingdom Partnership! Our team will call you at ${phone} ${activeFrequency.callLabel} to remind you about your ${activeFrequency.label} giving plan.`}
                 </p>
                 <p className="text-sm font-bold text-emerald-600">
                   {am ? `በ${currency} ${amount ? parseFloat(amount).toLocaleString() : '—'} የመስጫ እቅድዎ ተመዝግቧል።` : `Your ${currency} ${amount ? parseFloat(amount).toLocaleString() : '—'} giving plan has been registered.`}
@@ -1107,19 +1214,11 @@ export default function MembershipPortal({ isOpen, onClose, onOpenAdmin, onSubmi
           )}
         </div>
 
-        {/* Footer: discreet admin access for church leadership */}
-        <div className="px-6 sm:px-8 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between shrink-0">
+        {/* Footer */}
+        <div className="px-6 sm:px-8 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-center shrink-0">
           <p className="text-[11px] text-slate-400 font-medium">
             {am ? 'ቡድናችን ሁሉንም ጥያቄዎች በስልክ ያረጋግጣል።' : 'Our team confirms every request by phone.'}
           </p>
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-amber-700 transition-colors cursor-pointer"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            {am ? 'የቤተክርስቲያን አስተዳዳሪ' : 'Church Admin'}
-          </button>
         </div>
       </motion.div>
     </div>

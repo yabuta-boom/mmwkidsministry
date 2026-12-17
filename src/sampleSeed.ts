@@ -51,7 +51,7 @@ export const INITIAL_PAYMENT_PROOFS: PaymentProof[] = [
     status: 'verified',
     screenshot: receiptDataUrl({
       amount: '$500.00 USD',
-      recipient: 'Meshualkia Full Gospel Church',
+      recipient: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
       reference: 'FT-2026-0041',
       date: '01 Dec 2026, 09:20 AM',
       status: 'Completed',
@@ -70,7 +70,7 @@ export const INITIAL_PAYMENT_PROOFS: PaymentProof[] = [
     status: 'verified',
     screenshot: receiptDataUrl({
       amount: '1,500.00 ETB',
-      recipient: 'Meshualkia Full Gospel Church',
+      recipient: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
       reference: 'FT-2026-0058',
       date: '03 Dec 2026, 02:05 PM',
       status: 'Completed',
@@ -89,7 +89,7 @@ export const INITIAL_PAYMENT_PROOFS: PaymentProof[] = [
     status: 'received',
     screenshot: receiptDataUrl({
       amount: '$120.00 USD',
-      recipient: 'Meshualkia Full Gospel Church',
+      recipient: 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
       reference: 'FT-2026-0072',
       date: '06 Dec 2026, 11:40 AM',
       status: 'Completed',

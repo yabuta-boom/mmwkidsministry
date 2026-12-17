@@ -15,7 +15,7 @@ export const translations: Record<Language, Record<string, string>> = {
   en: {
     // Nav & Common
     'nav.home': 'Home',
-    'nav.children': 'Our Children',
+    'nav.children': 'Our Memories',
     'nav.more_details': 'More Details',
     'nav.memories': 'Memories',
     'nav.trust': 'Trust & Governance',
@@ -25,14 +25,14 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.become_member': 'Become Member',
     'nav.partner': 'Partner',
     'nav.donate': 'Donate Now',
-    'nav.church_name': 'MMW Sunday School',
-    'nav.church_sub': 'Meshualkia Full Gospel Believers Church',
+    'nav.church_name': 'Ethiopia Meshualkiya Full Gospel Believer Local Church',
+    'nav.church_sub': 'Kids and Teen Ministry',
     'nav.cat1': 'Children & Family Care',
     'nav.cat2': 'Kingdom Academy & Camp Build',
     'nav.cat3': 'Classroom Renovation',
 
     // Hero
-    'hero.badge': 'Meshualkia Full Gospel Believers Church • Sunday School Ministry',
+    'hero.badge': 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry',
     'hero.title_pre': 'Investing in the',
     'hero.title_highlight': 'Next Generation',
     'hero.title_post': 'of Godly Leaders in Ethiopia',
@@ -43,7 +43,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'hero.stat.target': 'Phase 1 Target',
     'hero.btn.meet_children': 'Meet Our Children →',
     'hero.btn.view_causes': 'Explore All 3 Causes',
-    'hero.announcement': '✝️ Meshualkia Sunday School: Supporting 100+ children with biblical education and raising Godly leaders!',
+    'hero.announcement': '✝️ Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School: Supporting 100+ children with biblical education and raising Godly leaders!',
 
     // Causes summary
     'causes.title': 'Our 3 Primary Pillar Causes',
@@ -56,8 +56,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'cause3.desc': 'Replacing broken wooden benches with 150 ergonomic desks, computers, and Bibles.',
 
     // Our Children Page
-    'children.title': 'Sunday School Children',
-    'children.subtitle': 'Meet the 100+ children of Meshualkia Full Gospel Sunday School, organized into clear non-overlapping class groups. Each child is praying for a brighter future.',
+    'children.title': 'Our Children in Memories',
+    'children.subtitle': 'A living photo memory of the children of Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School. Filter by class group to browse.',
     'children.filter.all': 'All Children (100+)',
     'children.filter.preschool': 'Class Group 1 (2-5)',
     'children.filter.elementary': 'Class Group 2 (6-12)',
@@ -76,7 +76,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // More Details Page
     'details.title': 'Detailed Strategic Project Breakdown',
-    'details.subtitle': 'Complete operational transparency, budget allocations, phase timelines, and kingdom impact strategy for Meshualkia Sunday School.',
+    'details.subtitle': 'Complete operational transparency, budget allocations, phase timelines, and kingdom impact strategy for Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School.',
     'details.tab.cause1': '1. Children Direct Care',
     'details.tab.cause2': '2. Kingdom Academy Build',
     'details.tab.cause3': '3. Classroom & Tech Upgrade',
@@ -86,7 +86,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Memories Page
     'memories.title': 'Sunday School Photo Gallery & Memories',
-    'memories.subtitle': 'Precious moments of learning, worship, hot meal programs, and fellowship at Meshualkia Full Gospel Church.',
+    'memories.subtitle': 'Precious moments of learning, worship, hot meal programs, and fellowship at Ethiopia Meshualkiya Full Gospel Believer Local Church.',
     'memories.filter.all': 'All Memories',
     'memories.filter.education': 'Bible Education',
     'memories.filter.nutrition': 'Nutritious Meals',
@@ -111,7 +111,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'contact.form.btn': 'Send Message to Church Office',
 
     // Donation Modal & Center
-    'donate.title': 'Meshualkia Sunday School Giving Gateway',
+    'donate.title': 'Ethiopia Meshualkiya Sunday School Giving Gateway',
     'donate.subtitle': 'Choose your donation method: Ethiopian Local Banking (CBE, Telebirr, Abyssinia) or International Card/PayPal.',
     'donate.tab.local': '🇪🇹 Ethiopian Local Banks (CBE & Telebirr)',
     'donate.tab.card': '💳 Credit Card / PayPal (USD)',
@@ -124,19 +124,19 @@ export const translations: Record<Language, Record<string, string>> = {
     // Prayer Wall
     'prayer.title': 'Covenant Prayer Wall',
     'prayer.subtitle': 'Join with us in prayer for our Sunday school children, teachers, and kingdom building projects.',
-    'prayer.placeholder': 'Share a prayer or encouraging word for Meshualkia Sunday School children...',
+    'prayer.placeholder': 'Share a prayer or encouraging word for Ethiopia Meshualkiya Sunday School children...',
     'prayer.btn': 'Post Prayer to Wall',
 
     // Footer
-    'footer.mission': 'Meshualkia Full Gospel Believers Church Sunday School is dedicated to nurturing children in the love of Jesus Christ, providing quality education and building a bright future.',
+    'footer.mission': 'Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School is dedicated to nurturing children in the love of Jesus Christ, providing quality education and building a bright future.',
     'footer.quick_links': 'Quick Navigation',
     'footer.bank_info': 'Direct Bank Giving',
-    'footer.copyright': '© Meshualkia Full Gospel Believers Church Sunday School Ministry. All rights reserved.'
+    'footer.copyright': '© Ethiopia Meshualkiya Full Gospel Believer Local Church Kids and Teen Ministry. All rights reserved.'
   },
   am: {
     // Nav & Common
     'nav.home': 'መነሻ',
-    'nav.children': 'ልጆቻችን',
+    'nav.children': 'የእኛ ትዝታዎች',
     'nav.more_details': 'ተጨማሪ ዝርዝሮች',
     'nav.memories': 'ትዝታዎቻችን',
     'nav.trust': 'እምነትና አስተዳደር',
@@ -146,14 +146,14 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.become_member': 'አባል ይሁኑ',
     'nav.partner': 'አጋር',
     'nav.donate': 'አሁኑኑ ይለግሱ',
-    'nav.church_name': 'መሿለኪያ ሰንበት ትምህርት',
-    'nav.church_sub': 'መሿለኪያ ሙሉ ወንጌል አማኞች ቤተክርስቲያን',
+    'nav.church_name': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን',
+    'nav.church_sub': 'የልጆችና የጉርምስና አገልግሎት',
     'nav.cat1': 'የህፃናትና ቤተሰብ ድጋፍ',
     'nav.cat2': 'የመንግሥቱ አካዳሚና ካምፕ ግንባታ',
     'nav.cat3': 'የክፍሎች እድሳት',
 
     // Hero
-    'hero.badge': 'የመሿለኪያ ሙሉ ወንጌል አማኞች ቤተክርስቲያን • የሰንበት ትምህርት ቤት አገልግሎት',
+    'hero.badge': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት',
     'hero.title_pre': 'በኢትዮጵያ ለሚነሱ',
     'hero.title_highlight': 'የእግዚአብሔር መሪዎች',
     'hero.title_post': 'ተኪ ትውልድ ላይ ኢንቨስት እናድርግ',
@@ -164,7 +164,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'hero.stat.target': 'የደረጃ 1 ግብ',
     'hero.btn.meet_children': 'ልጆቻችንን ይወቁ →',
     'hero.btn.view_causes': '3ቱን ዋና ዓላማዎች ይመልከቱ',
-    'hero.announcement': '✝️ የመሿለኪያ ሰንበት ትምህርት ቤት፡ ከ100 በላይ ህፃናትን በመጽሐፍ ቅዱሳዊ ትምህርት በመደገፍ የእግዚአብሔርን መሪዎች ያዘጋጃል!',
+    'hero.announcement': '✝️ የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት፡ ከ100 በላይ ህፃናትን በመጽሐፍ ቅዱሳዊ ትምህርት በመደገፍ የእግዚአብሔርን መሪዎች ያዘጋጃል!',
 
     // Causes summary
     'causes.title': '3ቱ ዋና ዋና የአገልግሎት ዘርፎቻችን',
@@ -177,8 +177,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'cause3.desc': 'የተሰበሩ ወንበሮችን በ150 አዳዲስ ወንበሮች፣ ጠረጴዛዎች፣ ኮምፒውተሮችና መጽሐፍ ቅዱስ መተካት።',
 
     // Our Children Page
-    'children.title': 'የሰንበት ትምህርት ቤት ህፃናት',
-    'children.subtitle': 'የመሿለኪያ ሙሉ ወንጌል ሰንበት ትምህርት ቤት ከ100 በላይ ህፃናትን በግልጽ ባልተደራረቡ ክፍሎች ይወቁ። እያንዳንዱ ህፃን ለተሻለ ነገ ይጸልያል።',
+    'children.title': 'የልጆች ትዝታ ፎቶዎች',
+    'children.subtitle': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት ልጆች የትዝታ ፎቶዎች። በክፍል ምድብ በማጣራት ይመልከቱ።',
     'children.filter.all': 'ሁሉንም ህፃናት (100+)',
     'children.filter.preschool': 'የክፍል ምድብ 1 (2-5 ዓመት)',
     'children.filter.elementary': 'የክፍል ምድብ 2 (6-12 ዓመት)',
@@ -197,7 +197,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // More Details Page
     'details.title': 'ዝርዝር የፕሮጀክትና የስትራቴጂ ማብራሪያ',
-    'details.subtitle': 'የመሿለኪያ ሰንበት ትምህርት ቤት ሙሉ የበጀት ድልድል፣ የጊዜ ሰሌዳና የመንግሥቱ ተፅዕኖ ስትራቴጂ።',
+    'details.subtitle': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት ሙሉ የበጀት ድልድል፣ የጊዜ ሰሌዳና የመንግሥቱ ተፅዕኖ ስትራቴጂ።',
     'details.tab.cause1': '1. የህፃናት ቀጥተኛ ድጋፍ',
     'details.tab.cause2': '2. የኪዳን አካዳሚ ግንባታ',
     'details.tab.cause3': '3. የክፍሎችና ቴክኖሎጂ እድሳት',
@@ -207,7 +207,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Memories Page
     'memories.title': 'የሰንበት ትምህርት ቤት የፎቶ ጋለሪና ትዝታዎች',
-    'memories.subtitle': 'በመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን የመጽሐፍ ቅዱስ ትምህርት፣ የአምልኮ፣ የምግብ ፕሮግራም እና የሕብረት ድንቅ ጊዜያት።',
+    'memories.subtitle': 'በኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የመጽሐፍ ቅዱስ ትምህርት፣ የአምልኮ፣ የምግብ ፕሮግራም እና የሕብረት ድንቅ ጊዜያት።',
     'memories.filter.all': 'ሁሉንም ትዝታዎች',
     'memories.filter.education': 'የመጽሐፍ ቅዱስ ትምህርት',
     'memories.filter.nutrition': 'የምግብ ፕሮግራም',
@@ -232,7 +232,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'contact.form.btn': 'መልእክቱን ወደ ቤተክርስቲያኑ ጽሕፈት ቤት ላክ',
 
     // Donation Modal & Center
-    'donate.title': 'የመሿለኪያ ሰንበት ትምህርት ቤት የልግስና ማዕከል',
+    'donate.title': 'የኢትዮጵያ መሿለኪያ ሰንበት ትምህርት ቤት የልግስና ማዕከል',
     'donate.subtitle': 'የመረጡትን የመስጫ መንገድ ይምረጡ፡ የኢትዮጵያ ባንኮች (ንግድ ባንክ፣ ቴሌብር፣ አቢሲንያ) ወይም ዓለም አቀፍ ካርድ/PayPal።',
     'donate.tab.local': '🇪🇹 የኢትዮጵያ ባንኮች (ንግድ ባንክና ቴሌብር)',
     'donate.tab.card': '💳 ክሬዲት ካርድ / PayPal (USD)',
@@ -249,10 +249,10 @@ export const translations: Record<Language, Record<string, string>> = {
     'prayer.btn': 'ጸሎቱን ወደ ግድግዳው ይለጥፉ',
 
     // Footer
-    'footer.mission': 'የመሿለኪያ ሙሉ ወንጌል አማኞች ቤተክርስቲያን ሰንበት ትምህርት ቤት ህፃናትን በኢየሱስ ክርስቶስ ፍቅር ለማሳደግና ጥራት ያለው ትምህርት ለመስጠት የተጋ ነው።',
+    'footer.mission': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት ህፃናትን በኢየሱስ ክርስቶስ ፍቅር ለማሳደግና ጥራት ያለው ትምህርት ለመስጠት የተጋ ነው።',
     'footer.quick_links': 'ፈጣን ማውጫ',
     'footer.bank_info': 'የባንክ ሂሳቦች',
-    'footer.copyright': '© የመሿለኪያ ሙሉ ወንጌል አማኞች ቤተክርስቲያን ሰንበት ትምህርት ቤት አገልግሎት። መብቱ በህግ የተጠበቀ ነው።'
+    'footer.copyright': '© የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የልጆችና የጉርምስና አገልግሎት። መብቱ በህግ የተጠበቀ ነው።'
   }
 };
 

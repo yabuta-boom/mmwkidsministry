@@ -38,8 +38,8 @@ export default function Footer({
           </div>
           <p className="text-sm text-slate-400 leading-relaxed font-normal">
             {language === 'am'
-              ? 'በመሿለኪያ ሙሉ ወንጌል ቤተክርስቲያን ከ70-100 የሚደርሱ ህፃናትን ለመመገብ፣ ለማስተማርና አልባሳት ለማቅረብ እንዲሁም መልካም ስነ-ምግባር ያላቸውን ክርስቲያን ባለሙያዎችና አገልጋዮች ለማፍራት የተቋቋመ።'
-              : 'Gathering seed to feed, educate, and clothe 70–100 children at Meshualkia Full Gospel Church, and building a high-standard Kingdom Academy to raise doctors with manners and true soldiers of Christ.'}
+              ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ከ70-100 የሚደርሱ ህፃናትን ለመመገብ፣ ለማስተማርና አልባሳት ለማቅረብ እንዲሁም መልካም ስነ-ምግባር ያላቸውን ክርስቲያን ባለሙያዎችና አገልጋዮች ለማፍራት የተቋቋመ።'
+              : 'Gathering seed to feed, educate, and clothe 70–100 children at Ethiopia Meshualkiya Full Gospel Believer Local Church, and building a high-standard Kingdom Academy to raise doctors with manners and true soldiers of Christ.'}
           </p>
         </div>
 
@@ -96,8 +96,8 @@ export default function Footer({
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
-              <a href="mailto:mmwsundayschool@gmail.com" className="break-all text-slate-400 hover:text-white underline-offset-2 hover:underline transition-colors min-h-11 inline-flex items-center">
-                mmwsundayschool@gmail.com
+              <a href="mailto:admin@mmwnextgen.com" className="break-all text-slate-400 hover:text-white underline-offset-2 hover:underline transition-colors min-h-11 inline-flex items-center">
+                admin@mmwnextgen.com
               </a>
             </li>
             <li className="flex items-center gap-2.5">
@@ -112,16 +112,16 @@ export default function Footer({
         {/* Notice & Simulation Statement */}
         <div className="space-y-4 text-left">
           <h4 className="text-xs font-bold text-white uppercase tracking-widest">
-            {language === 'am' ? 'የመሿለኪያ ሰንበት ትምህርት ቤት' : 'Meshualkia Sunday School'}
+            {language === 'am' ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church'}
           </h4>
           <p className="text-sm text-slate-500 leading-relaxed font-normal">
             {language === 'am'
-              ? 'የመሿለኪያ ሰንበት ትምህርት ቤት የህፃናት ድጋፍና የትምህርት ቤት ግንባታ ይፋዊ ድረ-ገፅ። የጌታን ቃል የሚወዱና የሚያገለግሉ ትውልዶችን እናፈርታለን።'
-              : 'Official donation and project page for Meshualkia Sunday School. Raising a generation that fears God and serves with love.'}
+              ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የህፃናት ድጋፍና የትምህርት ቤት ግንባታ ይፋዊ ድረ-ገፅ። የጌታን ቃል የሚወዱና የሚያገለግሉ ትውልዶችን እናፈርታለን።'
+              : 'Official donation and project page for Ethiopia Meshualkiya Full Gospel Believer Local Church. Raising a generation that fears God and serves with love.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <span className="text-[11px] bg-slate-900 text-slate-400 px-2.5 py-1 rounded-lg font-bold tracking-wider">#MMWSundaySchool</span>
-            <span className="text-[11px] bg-slate-900 text-slate-400 px-2.5 py-1 rounded-lg font-bold tracking-wider">#MeshualkiaFullGospel</span>
+            <span className="text-[11px] bg-slate-900 text-slate-400 px-2.5 py-1 rounded-lg font-bold tracking-wider">#EthiopiaMeshualkiya</span>
+            <span className="text-[11px] bg-slate-900 text-slate-400 px-2.5 py-1 rounded-lg font-bold tracking-wider">#FullGospelBeliever</span>
           </div>
         </div>
 
