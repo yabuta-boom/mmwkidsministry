@@ -10,14 +10,12 @@ import {
 } from '../childrenGalleryStore';
 
 const PAGE_SIZE = 12;
-
-type MediaFilter = 'all' | 'photos' | 'videos';
+const VIDEOS_FILTER = '__videos__';
 
 export default function OurChildrenPage() {
   const { language } = useLanguage();
   const [memories, setMemories] = useState<ChildrenMemoryPhoto[]>(() => getChildrenMemories());
   const [selectedEvent, setSelectedEvent] = useState<string>('all');
-  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<ChildrenMemoryPhoto | null>(null);
@@ -37,45 +35,36 @@ export default function OurChildrenPage() {
   }, [memories]);
 
   useEffect(() => {
-    if (selectedEvent !== 'all' && !events.includes(selectedEvent)) {
+    if (selectedEvent !== 'all' && selectedEvent !== VIDEOS_FILTER && !events.includes(selectedEvent)) {
       setSelectedEvent('all');
     }
   }, [events, selectedEvent]);
 
   const allLabel = language === 'am' ? 'ሁሉም ትዝታዎች' : 'All Memories';
-
-  const mediaCounts = useMemo(() => {
-    const scoped = memories.filter((m) => selectedEvent === 'all' || m.event === selectedEvent);
-    const videos = scoped.filter((m) => !!m.video).length;
-    return {
-      all: scoped.length,
-      photos: scoped.length - videos,
-      videos,
-    };
-  }, [memories, selectedEvent]);
+  const videoCount = useMemo(() => memories.filter((m) => !!m.video).length, [memories]);
 
   const filtered = useMemo(() => {
     const searchLower = (searchTerm || '').toLowerCase();
     const list = memories.filter((m) => {
-      const matchesEvent = selectedEvent === 'all' || m.event === selectedEvent;
-      const matchesMedia =
-        mediaFilter === 'all' ||
-        (mediaFilter === 'videos' ? !!m.video : !m.video);
+      const matchesFilter =
+        selectedEvent === VIDEOS_FILTER
+          ? !!m.video
+          : selectedEvent === 'all' || m.event === selectedEvent;
       const matchesSearch =
         (m.title || '').toLowerCase().includes(searchLower) ||
         (m.description || '').toLowerCase().includes(searchLower) ||
         (m.date || '').toLowerCase().includes(searchLower) ||
         (m.event || '').toLowerCase().includes(searchLower);
-      return matchesEvent && matchesMedia && matchesSearch;
+      return matchesFilter && matchesSearch;
     });
     const pinned = list.filter((m) => m.pinned);
     const rest = list.filter((m) => !m.pinned);
     return [...pinned, ...rest];
-  }, [memories, selectedEvent, mediaFilter, searchTerm]);
+  }, [memories, selectedEvent, searchTerm]);
 
   useEffect(() => {
     setPage(1);
-  }, [selectedEvent, mediaFilter, searchTerm]);
+  }, [selectedEvent, searchTerm]);
 
   const selectedIndex = selectedPhoto
     ? filtered.findIndex((m) => m.id === selectedPhoto.id)
@@ -136,6 +125,15 @@ export default function OurChildrenPage() {
               >
                 {allLabel}
               </button>
+              <button
+                onClick={() => setSelectedEvent(VIDEOS_FILTER)}
+                aria-pressed={selectedEvent === VIDEOS_FILTER}
+                className={`btn btn-sm min-h-11 rounded-full shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 ${selectedEvent === VIDEOS_FILTER ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              >
+                <Film className="w-3.5 h-3.5" aria-hidden="true" />
+                {language === 'am' ? 'ቪዲዮዎች' : 'Videos'}
+                <span className="tabular-nums opacity-60">{videoCount}</span>
+              </button>
               {events.map((eventName) => (
                 <button
                   key={eventName}
@@ -158,42 +156,6 @@ export default function OurChildrenPage() {
                 className="input pl-10"
                 aria-label={language === 'am' ? 'ትዝታዎችን ይፈልጉ' : 'Search memories'}
               />
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 pt-4 border-t border-slate-100">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {language === 'am' ? 'የሚዲያ ዓይነት' : 'Media type'}
-            </span>
-            <div
-              className="inline-flex w-full sm:w-auto items-center gap-1 p-1 rounded-full bg-slate-100 border border-slate-200"
-              role="group"
-              aria-label={language === 'am' ? 'በሚዲያ ዓይነት ማጣራት' : 'Filter by media type'}
-            >
-              {([
-                { key: 'all' as MediaFilter, label: language === 'am' ? 'ሁሉም' : 'All', count: mediaCounts.all },
-                { key: 'photos' as MediaFilter, label: language === 'am' ? 'ፎቶዎች' : 'Photos', count: mediaCounts.photos },
-                { key: 'videos' as MediaFilter, label: language === 'am' ? 'ቪዲዮዎች' : 'Videos', count: mediaCounts.videos },
-              ]).map((tab) => {
-                const active = mediaFilter === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setMediaFilter(tab.key)}
-                    aria-pressed={active}
-                    className={`flex-1 sm:flex-none min-h-11 px-3.5 sm:px-4 rounded-full text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
-                      active ? 'bg-white text-pink-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {tab.key === 'videos' && <Film className="w-3.5 h-3.5" aria-hidden="true" />}
-                    {tab.label}
-                    <span className={`tabular-nums ${active ? 'text-pink-400' : 'text-slate-400'}`}>
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           </div>
         </div>
@@ -300,16 +262,12 @@ export default function OurChildrenPage() {
             </div>
             <p className="text-sm font-bold text-slate-500">
               {language === 'am'
-                ? mediaFilter === 'videos'
+                ? selectedEvent === VIDEOS_FILTER
                   ? 'ቪዲዮ አልተገኘም።'
-                  : mediaFilter === 'photos'
-                    ? 'ፎቶ አልተገኘም።'
-                    : 'ከፍለጋዎ ጋር የሚመሳሰል ትዝታ አልተገኘም።'
-                : mediaFilter === 'videos'
+                  : 'ከፍለጋዎ ጋር የሚመሳሰል ትዝታ አልተገኘም።'
+                : selectedEvent === VIDEOS_FILTER
                   ? 'No videos found matching your search.'
-                  : mediaFilter === 'photos'
-                    ? 'No photos found matching your search.'
-                    : 'No memories found matching your search.'}
+                  : 'No memories found matching your search.'}
             </p>
           </div>
         )}

@@ -31,6 +31,22 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   KEY idx_contact_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS sent_messages (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  recipient VARCHAR(190) NOT NULL,
+  subject VARCHAR(200) NOT NULL,
+  message TEXT NOT NULL,
+  attachment_name VARCHAR(190) NOT NULL DEFAULT '',
+  attachment_type VARCHAR(120) NOT NULL DEFAULT '',
+  attachment_size INT UNSIGNED NOT NULL DEFAULT 0,
+  related_contact_id BIGINT UNSIGNED NULL DEFAULT NULL,
+  sent_by VARCHAR(190) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sent_created (created_at),
+  KEY idx_sent_related_contact (related_contact_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS member_activity (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   member_id VARCHAR(120) NOT NULL DEFAULT '',

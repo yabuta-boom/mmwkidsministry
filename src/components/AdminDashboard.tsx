@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense, ContactMessage, MemberActivity } from '../types';
+import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense, ContactMessage, MemberActivity, SentMessage } from '../types';
+import type { SendAdminMessagePayload } from '../api';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
@@ -25,7 +26,7 @@ import {
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
   Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame,
   Wallet, ReceiptText, MinusCircle,
-  Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock,
+  Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock, Paperclip,
   CalendarDays, TrendingUp
 } from 'lucide-react';
 import {
@@ -82,13 +83,28 @@ interface AdminDashboardProps {
   prayers?: PrayerPost[];
   onUpdatePrayer?: (prayer: PrayerPost) => void;
   onDeletePrayer?: (id: string) => void;
-  // Inbox: contact messages and member signup/login activity
+  // Messages: inbox, sent mail, and member signup/login activity
   contactMessages?: ContactMessage[];
   memberActivity?: MemberActivity[];
-  onReplyContactMessage?: (id: number, subject: string, message: string) => Promise<{ ok: boolean; error?: string }>;
+  sentMessages?: SentMessage[];
+  onSendAdminMessage?: (payload: SendAdminMessagePayload) => Promise<{ ok: boolean; error?: string }>;
   onRefreshAdminData?: () => Promise<boolean>;
   // Navigation callback
   onNavigateTab?: (tab: string) => void;
+}
+
+interface ComposeAttachment {
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+}
+
+function attachmentSizeLabel(bytes: number): string {
+  const size = Math.max(0, Number(bytes) || 0);
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function inboxDateLabel(value: string): string {
@@ -306,7 +322,8 @@ export default function AdminDashboard({
   onDeletePrayer,
   contactMessages = [],
   memberActivity = [],
-  onReplyContactMessage,
+  sentMessages = [],
+  onSendAdminMessage,
   onRefreshAdminData,
   onNavigateTab
 }: AdminDashboardProps) {
@@ -321,14 +338,17 @@ export default function AdminDashboard({
     return today ? today.year : new Date().getFullYear();
   });
 
-  // Inbox state
-  const [inboxSection, setInboxSection] = useState<'messages' | 'activity'>('messages');
-  const [replyToId, setReplyToId] = useState<number | null>(null);
-  const [replySubject, setReplySubject] = useState('');
-  const [replyBody, setReplyBody] = useState('');
-  const [replySending, setReplySending] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
+  // Messages state
+  const [inboxSection, setInboxSection] = useState<'inbox' | 'sent' | 'activity'>('inbox');
   const [inboxRefreshing, setInboxRefreshing] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeReplyId, setComposeReplyId] = useState<number | null>(null);
+  const [composeTo, setComposeTo] = useState('');
+  const [composeSubject, setComposeSubject] = useState('');
+  const [composeBody, setComposeBody] = useState('');
+  const [composeAttachment, setComposeAttachment] = useState<ComposeAttachment | null>(null);
+  const [composeSending, setComposeSending] = useState(false);
+  const [composeError, setComposeError] = useState<string | null>(null);
 
   // Expense form state
   const [expenseTitle, setExpenseTitle] = useState('');
@@ -1304,35 +1324,102 @@ export default function AdminDashboard({
 
   const headerInput = 'input input-sm';
 
-  const openReplyForm = (msg: ContactMessage) => {
-    setReplyToId(msg.id);
-    setReplySubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your message to MMW NextGen');
-    setReplyBody('');
-    setReplyError(null);
+  const resetCompose = () => {
+    setComposeReplyId(null);
+    setComposeTo('');
+    setComposeSubject('');
+    setComposeBody('');
+    setComposeAttachment(null);
+    setComposeError(null);
   };
 
-  const sendInboxReply = async (msg: ContactMessage) => {
-    if (replySending) return;
-    const subject = replySubject.trim();
-    const body = replyBody.trim();
-    if (!subject || !body) {
-      setReplyError(am ? 'ርዕስና መልእክት ያስገቡ።' : 'Please enter a subject and a reply message.');
+  const openCompose = (msg?: ContactMessage) => {
+    if (msg) {
+      setComposeReplyId(msg.id);
+      setComposeTo(msg.email || '');
+      setComposeSubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your message to MMW NextGen');
+    } else {
+      setComposeReplyId(null);
+      setComposeTo('');
+      setComposeSubject('');
+    }
+    setComposeBody('');
+    setComposeAttachment(null);
+    setComposeError(null);
+    setComposeOpen(true);
+  };
+
+  const closeCompose = () => {
+    if (composeSending) return;
+    setComposeOpen(false);
+    resetCompose();
+  };
+
+  const handleComposeAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setComposeError(am ? 'አባሪው ከ4 ሜባ መብለጥ የለበትም።' : 'Attachment must be 4 MB or smaller.');
       return;
     }
-    setReplySending(true);
-    setReplyError(null);
+    setComposeError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setComposeAttachment({
+          name: file.name || 'attachment',
+          type: file.type || 'application/octet-stream',
+          size: file.size,
+          dataUrl: reader.result,
+        });
+      }
+    };
+    reader.onerror = () => {
+      setComposeError(am ? 'አባሪውን ማንበብ አልተቻለም።' : 'Unable to read the attachment.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const sendComposedMessage = async () => {
+    if (composeSending) return;
+    const to = composeTo.trim().toLowerCase();
+    const subject = composeSubject.trim();
+    const message = composeBody.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      setComposeError(am ? 'ትክክለኛ የተቀባይ ኢሜይል ያስገቡ።' : 'Please enter a valid recipient email address.');
+      return;
+    }
+    if (!message) {
+      setComposeError(am ? 'የመልእክት ጽሑፍ ያስገቡ።' : 'Please enter the message text.');
+      return;
+    }
+    setComposeSending(true);
+    setComposeError(null);
     try {
-      const result = await onReplyContactMessage?.(msg.id, subject, body);
+      const payload: SendAdminMessagePayload = {
+        to,
+        subject: subject || undefined,
+        message,
+        attachment: composeAttachment
+          ? {
+              name: composeAttachment.name,
+              type: composeAttachment.type,
+              dataUrl: composeAttachment.dataUrl,
+            }
+          : undefined,
+        contactMessageId: composeReplyId ?? undefined,
+      };
+      const result = await onSendAdminMessage?.(payload);
       if (!result || !result.ok) {
-        setReplyError(result?.error || (am ? 'መልእክቱን መላክ አልተቻለም።' : 'Unable to send the reply.'));
+        setComposeError(result?.error || (am ? 'መልእክቱን መላክ አልተቻለም።' : 'Unable to send the message.'));
         return;
       }
-      setReplyToId(null);
-      setReplySubject('');
-      setReplyBody('');
-      showFeedback(am ? `ምላሹ ወደ ${msg.email} ተልኳል።` : `Reply sent to ${msg.email}.`);
+      setComposeOpen(false);
+      resetCompose();
+      showFeedback(am ? `መልእክት ወደ ${to} ተልኳል።` : `Message sent to ${to}.`);
     } finally {
-      setReplySending(false);
+      setComposeSending(false);
     }
   };
 
@@ -1436,7 +1523,7 @@ export default function AdminDashboard({
                   <Users className="w-4 h-4" aria-hidden="true" /> {am ? 'አባላት' : 'Members'} ({membershipRequests.length})
                 </button>
                 <button onClick={() => setActiveTab('inbox')} className={tabBtn('inbox')}>
-                  <Inbox className="w-4 h-4" aria-hidden="true" /> {am ? 'መልእክት ሳጥን' : 'Inbox'} ({contactMessages.length})
+                  <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'መልእክቶች' : 'Messages'} ({contactMessages.length})
                 </button>
                 <button onClick={() => setActiveTab('settings')} className={tabBtn('settings')}>
                   <Settings className="w-4 h-4" aria-hidden="true" /> {am ? 'ቅንብሮች' : 'Settings'}
@@ -2931,43 +3018,59 @@ export default function AdminDashboard({
                 </div>
               )}
 
-              {/* TAB: INBOX — contact messages, email replies, and member signup/login activity */}
+              {/* TAB: MESSAGES — Gmail-style inbox, sent mail with attachments, and member signup/login activity */}
               {activeTab === 'inbox' && (
                 <div className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                        <Inbox className="w-5 h-5" aria-hidden="true" />
+                        <Mail className="w-5 h-5" aria-hidden="true" />
                       </div>
                       <div>
-                        <h4 className="text-base font-black text-slate-900">{am ? 'መልእክት ሳጥን' : 'Inbox'}</h4>
+                        <h4 className="text-base font-black text-slate-900">{am ? 'መልእክቶች' : 'Messages'}</h4>
                         <p className="text-xs text-slate-500 font-medium">
                           {am
-                            ? 'ከContact Us የመጡ መልእክቶችና የአባላት መግቢያ/ምዝገባ ዝርዝር። ከአንድ ወር በላይ ያሉ የContact Us መልእክቶች በራስ-ሰር ይሰረዛሉ።'
-                            : 'Contact Us messages and member signup/login activity. Contact messages older than one month are deleted automatically.'}
+                            ? 'የገቡ የContact Us መልእክቶች፣ የተላኩ ኢሜይሎችን ከአባሪ ጋር፣ እና የአባላት መግቢያ/ምዝገባ ዝርዝር።'
+                            : 'Inbox messages from Contact Us, sent emails with attachments, and member signup/login activity.'}
                         </p>
                       </div>
                     </div>
-                    {onRefreshAdminData && (
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={refreshInbox}
-                        disabled={inboxRefreshing}
-                        className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                        onClick={() => openCompose()}
+                        className="btn btn-sm btn-primary rounded-xl min-h-11"
                       >
-                        <RefreshCw className={`w-4 h-4 ${inboxRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-                        {am ? 'አድስ' : 'Refresh'}
+                        <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'አዲስ መልእክት' : 'Compose'}
                       </button>
-                    )}
+                      {onRefreshAdminData && (
+                        <button
+                          type="button"
+                          onClick={refreshInbox}
+                          disabled={inboxRefreshing}
+                          className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                        >
+                          <RefreshCw className={`w-4 h-4 ${inboxRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                          {am ? 'አድስ' : 'Refresh'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setInboxSection('messages')}
-                      className={`btn btn-sm min-h-11 rounded-xl ${inboxSection === 'messages' ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setInboxSection('inbox')}
+                      className={`btn btn-sm min-h-11 rounded-xl ${inboxSection === 'inbox' ? 'btn-primary' : 'btn-secondary'}`}
                     >
-                      <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'የContact Us መልእክቶች' : 'Contact Messages'} ({contactMessages.length})
+                      <Inbox className="w-4 h-4" aria-hidden="true" /> {am ? 'የገቡ' : 'Inbox'} ({contactMessages.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInboxSection('sent')}
+                      className={`btn btn-sm min-h-11 rounded-xl ${inboxSection === 'sent' ? 'btn-primary' : 'btn-secondary'}`}
+                    >
+                      <Send className="w-4 h-4" aria-hidden="true" /> {am ? 'የተላኩ' : 'Sent'} ({sentMessages.length})
                     </button>
                     <button
                       type="button"
@@ -2978,7 +3081,7 @@ export default function AdminDashboard({
                     </button>
                   </div>
 
-                  {inboxSection === 'messages' && (
+                  {inboxSection === 'inbox' && (
                     <div className="space-y-4">
                       {contactMessages.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
@@ -3027,70 +3130,68 @@ export default function AdminDashboard({
 
                                 {canReply && (
                                   <div className="space-y-2">
-                                    {replyToId === msg.id ? (
-                                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-3">
-                                        <div>
-                                          <label htmlFor={`reply-subject-${msg.id}`} className="label">{am ? 'ርዕስ' : 'Subject'}</label>
-                                          <input
-                                            id={`reply-subject-${msg.id}`}
-                                            type="text"
-                                            value={replySubject}
-                                            onChange={(e) => setReplySubject(e.target.value)}
-                                            className="input bg-white"
-                                          />
-                                        </div>
-                                        <div>
-                                          <label htmlFor={`reply-body-${msg.id}`} className="label">{am ? 'ምላሽዎ' : 'Your Reply'}</label>
-                                          <textarea
-                                            id={`reply-body-${msg.id}`}
-                                            rows={4}
-                                            value={replyBody}
-                                            onChange={(e) => setReplyBody(e.target.value)}
-                                            placeholder={am ? 'ምላሽዎን እዚህ ይጻፉ...' : `Write your reply to ${msg.name}...`}
-                                            className="textarea bg-white"
-                                          />
-                                          <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                                            {am ? `ይህ ኢሜይል ወደ ${msg.email} ይላካል።` : `This email will be sent to ${msg.email}.`}
-                                          </p>
-                                        </div>
-                                        {replyError && (
-                                          <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700">{replyError}</div>
-                                        )}
-                                        <div className="flex flex-wrap gap-2">
-                                          <button
-                                            type="button"
-                                            onClick={() => void sendInboxReply(msg)}
-                                            disabled={replySending}
-                                            className="btn btn-sm btn-primary rounded-xl min-h-11 disabled:opacity-60"
-                                          >
-                                            <Send className={`w-4 h-4 ${replySending ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                                            {replySending ? (am ? 'በመላክ ላይ...' : 'Sending...') : (am ? 'ምላሽ ላክ' : 'Send Reply')}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => { setReplyToId(null); setReplyError(null); }}
-                                            disabled={replySending}
-                                            className="btn btn-sm btn-secondary rounded-xl min-h-11"
-                                          >
-                                            {am ? 'ሰርዝ' : 'Cancel'}
-                                          </button>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() => openReplyForm(msg)}
-                                        className="btn btn-sm btn-secondary rounded-xl min-h-11"
-                                      >
-                                        <Reply className="w-4 h-4" aria-hidden="true" /> {am ? 'መልስ ስጥ' : 'Reply'}
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => openCompose(msg)}
+                                      className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                                    >
+                                      <Reply className="w-4 h-4" aria-hidden="true" /> {am ? 'መልስ ስጥ' : 'Reply'}
+                                    </button>
                                   </div>
                                 )}
                               </div>
                             );
                           })}
                         </div>
+                      )}
+                    </div>
+                  )}
+
+                  {inboxSection === 'sent' && (
+                    <div className="space-y-3">
+                      {sentMessages.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                          <Send className="w-9 h-9 text-slate-300 mx-auto" aria-hidden="true" />
+                          <p className="text-sm font-semibold text-slate-500 mt-3">{am ? 'ገና የተላከ መልእክት የለም።' : 'No sent messages yet.'}</p>
+                        </div>
+                      ) : (
+                        sentMessages.map((msg) => (
+                          <div key={msg.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="badge !px-2 !py-0.5 text-[10px] font-black uppercase bg-emerald-100 text-emerald-700">
+                                    {am ? 'ተልኳል' : 'Sent'}
+                                  </span>
+                                  <span className="text-xs text-slate-500 font-medium break-all">
+                                    {am ? 'ወደ' : 'To'}: <a href={`mailto:${msg.recipient}`} className="text-indigo-600 hover:underline font-bold">{msg.recipient}</a>
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-400 font-medium">
+                                  {msg.sent_by ? `${am ? 'ከ' : 'From'}: ${msg.sent_by} · ` : ''}{inboxDateLabel(msg.created_at)}
+                                </p>
+                              </div>
+                              <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 shrink-0">
+                                <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
+                              </span>
+                            </div>
+
+                            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+                              <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">{am ? 'ርዕስ' : 'Subject'}</p>
+                              <p className="text-sm font-bold text-slate-900 break-words">{msg.subject}</p>
+                            </div>
+
+                            <p className="text-sm text-slate-700 font-normal whitespace-pre-line break-words">{msg.message}</p>
+
+                            {msg.attachment_name && (
+                              <div className="inline-flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 max-w-full">
+                                <Paperclip className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{msg.attachment_name}</span>
+                                {!!msg.attachment_size && <span className="text-indigo-500 shrink-0">({attachmentSizeLabel(Number(msg.attachment_size))})</span>}
+                              </div>
+                            )}
+                          </div>
+                        ))
                       )}
                     </div>
                   )}
@@ -3302,6 +3403,145 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Gmail-style compose / reply window */}
+        {composeOpen && (
+          <div
+            className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-6"
+            onClick={closeCompose}
+          >
+            <form
+              onSubmit={(e) => { e.preventDefault(); void sendComposedMessage(); }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] border border-slate-200"
+              role="dialog"
+              aria-modal="true"
+              aria-label={composeReplyId ? (am ? 'መልስ ስጥ' : 'Reply') : (am ? 'አዲስ መልእክት' : 'New Message')}
+            >
+              <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-slate-900 text-white shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-black truncate">
+                    {composeReplyId ? (am ? 'መልስ ስጥ' : 'Reply') : (am ? 'አዲስ መልእክት' : 'New Message')}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeCompose}
+                  disabled={composeSending}
+                  className="w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors disabled:opacity-40"
+                  aria-label={am ? 'ዝጋ' : 'Close compose'}
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto min-h-0">
+                <div className="flex items-center gap-2 px-4 sm:px-5 py-2.5 border-b border-slate-200">
+                  <label htmlFor="compose-to" className="text-xs font-bold text-slate-400 w-12 shrink-0">{am ? 'ወደ' : 'To'}</label>
+                  <input
+                    id="compose-to"
+                    type="email"
+                    required
+                    value={composeTo}
+                    onChange={(e) => setComposeTo(e.target.value)}
+                    placeholder="name@example.com"
+                    className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 min-h-10"
+                    autoComplete="email"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 px-4 sm:px-5 py-2.5 border-b border-slate-200">
+                  <label htmlFor="compose-subject" className="text-xs font-bold text-slate-400 w-12 shrink-0">{am ? 'ርዕስ' : 'Subject'}</label>
+                  <input
+                    id="compose-subject"
+                    type="text"
+                    maxLength={180}
+                    value={composeSubject}
+                    onChange={(e) => setComposeSubject(e.target.value)}
+                    placeholder={am ? 'ርዕስ (አማራጭ)' : 'Subject (optional)'}
+                    className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 min-h-10"
+                  />
+                </div>
+
+                <div className="px-4 sm:px-5 py-3">
+                  <label htmlFor="compose-body" className="sr-only">{am ? 'ጽሑፍ' : 'Message'}</label>
+                  <textarea
+                    id="compose-body"
+                    required
+                    rows={9}
+                    maxLength={5000}
+                    value={composeBody}
+                    onChange={(e) => setComposeBody(e.target.value)}
+                    placeholder={am ? 'መልእክትዎን እዚህ ይጻፉ...' : 'Write your message...'}
+                    className="w-full bg-transparent text-sm text-slate-800 outline-none resize-y min-h-[180px] placeholder:text-slate-400 leading-relaxed"
+                  />
+                </div>
+
+                {composeAttachment && (
+                  <div className="mx-4 sm:mx-5 mb-3 flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2">
+                    <Paperclip className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-bold text-indigo-800 truncate flex-1">{composeAttachment.name}</span>
+                    <span className="text-[11px] font-semibold text-indigo-500 shrink-0">{attachmentSizeLabel(composeAttachment.size)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setComposeAttachment(null)}
+                      className="w-8 h-8 rounded-lg hover:bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0"
+                      aria-label={am ? 'አባሪውን አስወግድ' : 'Remove attachment'}
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {composeError && (
+                  <div role="alert" className="mx-4 sm:mx-5 mb-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700">
+                    {composeError}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="compose-attachment"
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer transition-colors ${composeSending ? 'opacity-50 pointer-events-none' : ''}`}
+                    title={am ? 'አባሪ አያዝ' : 'Attach file (max 4 MB)'}
+                  >
+                    <Paperclip className="w-4 h-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">{am ? 'አባሪ' : 'Attach'}</span>
+                    <input
+                      id="compose-attachment"
+                      type="file"
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                      className="hidden"
+                      onChange={handleComposeAttachment}
+                      disabled={composeSending}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={closeCompose}
+                    disabled={composeSending}
+                    className="w-11 h-11 rounded-xl hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition-colors disabled:opacity-40"
+                    aria-label={am ? 'ሰርዝ' : 'Discard'}
+                    title={am ? 'ሰርዝ' : 'Discard'}
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={composeSending}
+                  className="btn btn-sm btn-primary rounded-xl min-h-11 px-5 disabled:opacity-60"
+                >
+                  <Send className={`w-4 h-4 ${composeSending ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                  {composeSending ? (am ? 'በመላክ ላይ...' : 'Sending...') : (am ? 'ላክ' : 'Send')}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

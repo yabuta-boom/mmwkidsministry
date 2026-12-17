@@ -42,7 +42,7 @@ function mmw_encode_mime_header(string $text): string
 /**
  * @return array{0: bool, 1: string} [sent, error]
  */
-function mmw_smtp_send(array $config, string $to, string $subject, string $body, string $replyTo = ''): array
+function mmw_smtp_send(array $config, string $to, string $subject, string $body, string $replyTo = '', array $attachment = []): array
 {
     $host = (string)($config['smtp_host'] ?? '127.0.0.1');
     $port = (int)($config['smtp_port'] ?? 587);
@@ -115,15 +115,42 @@ function mmw_smtp_send(array $config, string $to, string $subject, string $body,
             'To: <' . $to . '>',
             'Subject: ' . mmw_encode_mime_header($subject),
             'Message-ID: <' . bin2hex(random_bytes(12)) . '@mmwnextgen.com>',
-            'MIME-Version: 1.0',
-            'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: 8bit',
         ];
         if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
             $headers[] = 'Reply-To: <' . $replyTo . '>';
         }
         $normalizedBody = str_replace(["\r\n", "\r"], "\n", $body);
-        $data = implode("\r\n", $headers) . "\r\n\r\n" . $normalizedBody;
+        if ($attachment !== [] && isset($attachment['data']) && is_string($attachment['data'])) {
+            $boundary = 'mmw-' . bin2hex(random_bytes(12));
+            $filename = mmw_clean_header_value((string)($attachment['name'] ?? 'attachment'));
+            $safeName = preg_replace('/[^A-Za-z0-9._ -]/', '_', $filename) ?: 'attachment';
+            $mimeType = (string)($attachment['type'] ?? 'application/octet-stream');
+            if (preg_match('#^[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+$#', $mimeType) !== 1) {
+                $mimeType = 'application/octet-stream';
+            }
+            $headers[] = 'MIME-Version: 1.0';
+            $headers[] = 'Content-Type: multipart/mixed; boundary="' . $boundary . '"';
+            $parts = [
+                '--' . $boundary,
+                'Content-Type: text/plain; charset=UTF-8',
+                'Content-Transfer-Encoding: base64',
+                '',
+                rtrim(chunk_split(base64_encode($normalizedBody), 76, "\r\n")),
+                '--' . $boundary,
+                'Content-Type: ' . $mimeType . '; name="' . $safeName . '"',
+                'Content-Transfer-Encoding: base64',
+                'Content-Disposition: attachment; filename="' . $safeName . '"; filename*=UTF-8\'\'' . rawurlencode($filename),
+                '',
+                rtrim(chunk_split(base64_encode($attachment['data']), 76, "\r\n")),
+                '--' . $boundary . '--',
+            ];
+            $data = implode("\r\n", $headers) . "\r\n\r\n" . implode("\r\n", $parts);
+        } else {
+            $headers[] = 'MIME-Version: 1.0';
+            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+            $headers[] = 'Content-Transfer-Encoding: 8bit';
+            $data = implode("\r\n", $headers) . "\r\n\r\n" . $normalizedBody;
+        }
         $data = preg_replace('/^\./m', '..', $data) ?? $data;
         if (fwrite($fp, $data . "\r\n.\r\n") === false) {
             throw new RuntimeException('Unable to write message data to SMTP server.');

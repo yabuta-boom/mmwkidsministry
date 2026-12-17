@@ -92,6 +92,19 @@ export interface ContactMessage {
   created_at: string;
 }
 
+export interface SentMessage {
+  id: number;
+  recipient: string;
+  subject: string;
+  message: string;
+  attachment_name?: string;
+  attachment_type?: string;
+  attachment_size?: number;
+  related_contact_id?: number | null;
+  sent_by?: string;
+  created_at: string;
+}
+
 export interface MemberActivity {
   id: number;
   member_id: string;

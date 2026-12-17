@@ -17,10 +17,10 @@ const ContactPage = lazy(() => import('./components/ContactPage'));
 
 import { INITIAL_CHILDREN, INITIAL_PRAYERS, INITIAL_DONATIONS, INITIAL_MEMBERSHIP_REQUESTS } from './data';
 import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
-import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, ContactMessage, MemberActivity } from './types';
+import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, ContactMessage, MemberActivity, SentMessage } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, replyContactMessage, type AdminData, type PublicData } from './api';
+import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
 
@@ -55,6 +55,7 @@ export default function App() {
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
   const [memberActivity, setMemberActivity] = useState<MemberActivity[]>([]);
+  const [sentMessages, setSentMessages] = useState<SentMessage[]>([]);
   const [adminDataLoaded, setAdminDataLoaded] = useState(false);
 
   // Membership & Admin state
@@ -81,6 +82,7 @@ export default function App() {
     setExpenses(data.expenses);
     setContactMessages(data.contact_messages || []);
     setMemberActivity(data.member_activity || []);
+    setSentMessages(data.sent_messages || []);
     setTotalRaised(data.totalRaised);
     setDonorCount(data.donorCount);
     hydrateMemories(data.memory_gallery);
@@ -170,6 +172,7 @@ export default function App() {
     setExpenses([]);
     setContactMessages([]);
     setMemberActivity([]);
+    setSentMessages([]);
     const publicData = await fetchPublicData();
     if (publicData.ok && publicData.data) applyPublicData(publicData.data);
   };
@@ -314,16 +317,21 @@ export default function App() {
     });
   };
 
-  const handleReplyContactMessage = async (
-    id: number,
-    subject: string,
-    message: string
+  const handleSendAdminMessage = async (
+    payload: SendAdminMessagePayload
   ): Promise<{ ok: boolean; error?: string }> => {
-    const result = await replyContactMessage(id, subject, message);
+    const result = await sendAdminMessage(payload);
     if (!result.ok) {
-      return { ok: false, error: result.error || 'Unable to send the reply right now.' };
+      return { ok: false, error: result.error || 'Unable to send the message right now.' };
     }
-    setContactMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status: 'replied' } : m)));
+    if (payload.contactMessageId) {
+      setContactMessages((prev) =>
+        prev.map((m) => (m.id === payload.contactMessageId ? { ...m, status: 'replied' } : m))
+      );
+    }
+    if (result.sent) {
+      setSentMessages((prev) => [result.sent as SentMessage, ...prev]);
+    }
     return { ok: true };
   };
 
@@ -630,7 +638,8 @@ export default function App() {
           onDeletePrayer={handleDeletePrayer}
           contactMessages={contactMessages}
           memberActivity={memberActivity}
-          onReplyContactMessage={handleReplyContactMessage}
+          sentMessages={sentMessages}
+          onSendAdminMessage={handleSendAdminMessage}
           onRefreshAdminData={loadAdminData}
           onNavigateTab={(tab) => {
             setIsAdminOpen(false);

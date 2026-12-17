@@ -87,7 +87,7 @@ export async function sendContactMessage(payload: ContactPayload): Promise<{ ok:
   }
 }
 
-import type { ChildProfile, ContactMessage, Donation, Expense, MemberActivity, MembershipRequest, PaymentProof, PrayerPost } from './types';
+import type { ChildProfile, ContactMessage, Donation, Expense, MemberActivity, MembershipRequest, PaymentProof, PrayerPost, SentMessage } from './types';
 import type { MemoryPhotoItem } from './memoryStore';
 import type { ChildrenMemoryPhoto } from './childrenGalleryStore';
 
@@ -113,6 +113,7 @@ export interface AdminData {
   donorCount: number;
   contact_messages: ContactMessage[];
   member_activity: MemberActivity[];
+  sent_messages: SentMessage[];
 }
 
 export interface ActionResponse {
@@ -126,6 +127,21 @@ export interface ActionResponse {
   role?: 'admin' | 'member';
   email?: string;
   member?: MembershipRequest;
+  sent?: SentMessage | null;
+}
+
+export interface MessageAttachmentPayload {
+  name: string;
+  type: string;
+  dataUrl: string;
+}
+
+export interface SendAdminMessagePayload {
+  to: string;
+  subject?: string;
+  message: string;
+  attachment?: MessageAttachmentPayload;
+  contactMessageId?: number;
 }
 
 export async function fetchPublicData(): Promise<{ ok: boolean; data?: PublicData; error?: string }> {
@@ -183,6 +199,7 @@ export async function fetchAdminData(): Promise<{ ok: boolean; data?: AdminData;
         donorCount: Number(data.donorCount) || 0,
         contact_messages: Array.isArray(data.contact_messages) ? data.contact_messages : [],
         member_activity: Array.isArray(data.member_activity) ? data.member_activity : [],
+        sent_messages: Array.isArray(data.sent_messages) ? data.sent_messages : [],
       },
     };
   } catch {
@@ -221,6 +238,10 @@ export async function submitMemberGiving(cycleKey: string, amount: number, scree
 
 export async function replyContactMessage(id: number, subject: string, message: string): Promise<ActionResponse> {
   return apiAction('contact_reply', { id, subject, message });
+}
+
+export async function sendAdminMessage(payload: SendAdminMessagePayload): Promise<ActionResponse> {
+  return apiAction('admin_message_send', { ...payload });
 }
 
 export async function logoutMember(): Promise<void> {

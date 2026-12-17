@@ -28,7 +28,7 @@ $adminActions = [
     'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin', 'memory_gallery_toggle_billboard',
     'children_gallery_add', 'children_gallery_update', 'children_gallery_delete',
     'children_gallery_toggle_pin', 'children_gallery_rename_event',
-    'contact_reply',
+    'contact_reply', 'admin_message_send',
 ];
 
 if ($action === '') {
@@ -444,6 +444,121 @@ try {
             mmw_action_admin_delete('children_gallery', $body);
         case 'children_gallery_toggle_pin':
             mmw_action_admin_toggle('children_gallery', 'pinned', $body);
+        case 'admin_message_send': {
+            $pdo = mmw_db();
+            $contactId = (int)($body['contactMessageId'] ?? 0);
+            $to = strtolower(trim((string)($body['to'] ?? '')));
+            $subject = mmw_action_text($body, 'subject', 180);
+            $message = mmw_action_text($body, 'message', 5000, true);
+            $contact = null;
+            if ($contactId > 0) {
+                $contactStmt = $pdo->prepare('SELECT * FROM contact_messages WHERE id = :id LIMIT 1');
+                $contactStmt->execute([':id' => $contactId]);
+                $contactRow = $contactStmt->fetch(PDO::FETCH_ASSOC);
+                if (!is_array($contactRow)) {
+                    mmw_json_response(404, ['ok' => false, 'error' => 'Message not found.']);
+                }
+                $contact = $contactRow;
+                if ($to === '') {
+                    $to = strtolower(trim((string)($contact['email'] ?? '')));
+                }
+            }
+            if ($to === '' || mmw_text_length($to) > 180 || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Please enter a valid recipient email address.']);
+            }
+            if ($subject === '') {
+                $subject = 'Message from MMW NextGen';
+            }
+
+            $attachmentForMail = [];
+            $attachmentName = '';
+            $attachmentType = '';
+            $attachmentSize = 0;
+            if (array_key_exists('attachment', $body) && $body['attachment'] !== null) {
+                $attachment = $body['attachment'];
+                if (!is_array($attachment)) {
+                    mmw_json_response(422, ['ok' => false, 'error' => 'Invalid attachment.']);
+                }
+                $dataUrl = $attachment['dataUrl'] ?? '';
+                if (!is_string($dataUrl) || !preg_match('#^data:([A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+);base64,(.+)$#s', $dataUrl, $matches)) {
+                    mmw_json_response(422, ['ok' => false, 'error' => 'Invalid attachment data.']);
+                }
+                $mime = strtolower($matches[1]);
+                $allowedMime = [
+                    'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif',
+                    'application/pdf', 'text/plain', 'text/csv',
+                    'application/msword',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/vnd.ms-excel',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.ms-powerpoint',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    'application/zip',
+                ];
+                if (!in_array($mime, $allowedMime, true)) {
+                    mmw_json_response(422, ['ok' => false, 'error' => 'This attachment type is not supported.']);
+                }
+                $binary = base64_decode($matches[2], true);
+                if ($binary === false || $binary === '') {
+                    mmw_json_response(422, ['ok' => false, 'error' => 'Invalid attachment data.']);
+                }
+                if (strlen($binary) > 4 * 1024 * 1024) {
+                    mmw_json_response(413, ['ok' => false, 'error' => 'Attachment must be 4 MB or smaller.']);
+                }
+                $name = trim((string)($attachment['name'] ?? ''));
+                $name = str_replace(["\r", "\n", "\0"], '', $name);
+                $name = preg_replace('#[\\\\/]+#', '_', $name) ?? 'attachment';
+                $name = trim($name);
+                if ($name === '') {
+                    $name = 'attachment';
+                }
+                if (mmw_text_length($name) > 160) {
+                    $name = function_exists('mb_substr') ? mb_substr($name, 0, 160, 'UTF-8') : substr($name, 0, 160);
+                }
+                $attachmentForMail = ['name' => $name, 'type' => $mime, 'data' => $binary];
+                $attachmentName = $name;
+                $attachmentType = $mime;
+                $attachmentSize = strlen($binary);
+            }
+
+            require_once dirname(__DIR__, 2) . '/.mmw/mailer.php';
+            $config = mmw_config();
+            $replyTo = (string)($config['admin_email'] ?? ($config['contact_to'] ?? 'admin@mmwnextgen.com'));
+            $mailBody = $message;
+            if (is_array($contact)) {
+                $mailBody .= "\n\n---\nYour original message:\n" . (string)($contact['message'] ?? '');
+            }
+            [$sent, $smtpError] = mmw_smtp_send($config, $to, $subject, $mailBody, $replyTo, $attachmentForMail);
+            if (!$sent) {
+                error_log('MMW admin message mail failed: ' . $smtpError);
+                mmw_json_response(502, ['ok' => false, 'error' => 'The email could not be sent right now. Please try again.']);
+            }
+            $sentBy = (string)($_SESSION['mmw_admin_email'] ?? ($config['admin_email'] ?? ''));
+            $insert = $pdo->prepare(
+                'INSERT INTO sent_messages (recipient, subject, message, attachment_name, attachment_type, attachment_size, related_contact_id, sent_by) VALUES (:recipient, :subject, :message, :attachment_name, :attachment_type, :attachment_size, :related_contact_id, :sent_by)'
+            );
+            $insert->execute([
+                ':recipient' => $to,
+                ':subject' => $subject,
+                ':message' => $message,
+                ':attachment_name' => $attachmentName,
+                ':attachment_type' => $attachmentType,
+                ':attachment_size' => $attachmentSize,
+                ':related_contact_id' => $contactId > 0 ? $contactId : null,
+                ':sent_by' => $sentBy,
+            ]);
+            if ($contactId > 0) {
+                $update = $pdo->prepare("UPDATE contact_messages SET status = 'replied' WHERE id = :id");
+                $update->execute([':id' => $contactId]);
+            }
+            $sentId = (int)$pdo->lastInsertId();
+            $rowStmt = $pdo->prepare(
+                'SELECT id, recipient, subject, message, attachment_name, attachment_type, attachment_size, related_contact_id, sent_by, created_at FROM sent_messages WHERE id = :id LIMIT 1'
+            );
+            $rowStmt->execute([':id' => $sentId]);
+            $sentRow = $rowStmt->fetch(PDO::FETCH_ASSOC);
+            mmw_json_response(200, ['ok' => true, 'sent' => is_array($sentRow) ? $sentRow : null]);
+        }
         case 'contact_reply': {
             $id = (int)($body['id'] ?? 0);
             $subject = mmw_action_text($body, 'subject', 180, true);

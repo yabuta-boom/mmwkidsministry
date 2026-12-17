@@ -22,5 +22,8 @@ $data['contact_messages'] = $pdo->query(
 $data['member_activity'] = $pdo->query(
     'SELECT id, member_id, email, name, event_type, created_at FROM member_activity ORDER BY created_at DESC, id DESC LIMIT 500'
 )->fetchAll(PDO::FETCH_ASSOC);
+$data['sent_messages'] = $pdo->query(
+    'SELECT id, recipient, subject, message, attachment_name, attachment_type, attachment_size, related_contact_id, sent_by, created_at FROM sent_messages ORDER BY created_at DESC, id DESC LIMIT 500'
+)->fetchAll(PDO::FETCH_ASSOC);
 
 mmw_json_response(200, $data);
