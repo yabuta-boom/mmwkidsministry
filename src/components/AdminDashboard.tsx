@@ -44,12 +44,9 @@ import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir,
 christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
 import { readImageAsDataUrl, readVideoAsDataUrl, captureVideoPoster } from '../imageUpload';
 
-interface BulkChildMemoryItem {
+interface ChildMemoryImageDraft {
   id: string;
-  fileName: string;
   image: string;
-  title: string;
-  event: string;
 }
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -88,6 +85,7 @@ interface AdminDashboardProps {
   memberActivity?: MemberActivity[];
   sentMessages?: SentMessage[];
   onSendAdminMessage?: (payload: SendAdminMessagePayload) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteAdminMessage?: (type: 'inbox' | 'sent', id: number) => Promise<{ ok: boolean; error?: string }>;
   onRefreshAdminData?: () => Promise<boolean>;
   // Navigation callback
   onNavigateTab?: (tab: string) => void;
@@ -324,6 +322,7 @@ export default function AdminDashboard({
   memberActivity = [],
   sentMessages = [],
   onSendAdminMessage,
+  onDeleteAdminMessage,
   onRefreshAdminData,
   onNavigateTab
 }: AdminDashboardProps) {
@@ -349,6 +348,7 @@ export default function AdminDashboard({
   const [composeAttachment, setComposeAttachment] = useState<ComposeAttachment | null>(null);
   const [composeSending, setComposeSending] = useState(false);
   const [composeError, setComposeError] = useState<string | null>(null);
+  const [deletingMessageKey, setDeletingMessageKey] = useState<string | null>(null);
 
   // Expense form state
   const [expenseTitle, setExpenseTitle] = useState('');
@@ -396,6 +396,7 @@ export default function AdminDashboard({
   // Memory photo adjustment tool — crops to 4:3 so the photo looks exactly
   // like it will on the Our Memories card before it is uploaded.
   const [memCropSrc, setMemCropSrc] = useState('');
+  const [memCropTargetId, setMemCropTargetId] = useState<string | null>(null);
   const [memCropZoom, setMemCropZoom] = useState(1);
   const [memCropDrag, setMemCropDrag] = useState({ x: 0, y: 0 });
   const [memCropImgSize, setMemCropImgSize] = useState({ w: 1, h: 1 });
@@ -435,13 +436,9 @@ export default function AdminDashboard({
   const [newChildMemEvent, setNewChildMemEvent] = useState('');
   const [newChildMemDate, setNewChildMemDate] = useState('Current Term');
   const [newChildMemDesc, setNewChildMemDesc] = useState('');
-  const [newChildMemImage, setNewChildMemImage] = useState('');
+  const [newChildMemImages, setNewChildMemImages] = useState<ChildMemoryImageDraft[]>([]);
+  const [childMemImageUploading, setChildMemImageUploading] = useState(false);
   const [newChildMemVideo, setNewChildMemVideo] = useState('');
-  const [bulkChildMemEvent, setBulkChildMemEvent] = useState('');
-  const [bulkChildMemDate, setBulkChildMemDate] = useState('Current Term');
-  const [bulkChildMemDesc, setBulkChildMemDesc] = useState('');
-  const [bulkChildMemItems, setBulkChildMemItems] = useState<BulkChildMemoryItem[]>([]);
-  const [bulkChildMemUploading, setBulkChildMemUploading] = useState(false);
   const [childMemorySearch, setChildMemorySearch] = useState('');
 
   // Search terms
@@ -463,6 +460,14 @@ export default function AdminDashboard({
     img.onerror = () => setMemCropImgSize({ w: 1, h: 1 });
     img.src = memCropSrc;
   }, [memCropSrc]);
+
+  useEffect(() => {
+    if (!isOpen || !isAddingChildMemory) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('child-memory-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isAddingChildMemory, editingChildMemoryId]);
 
   if (!isOpen) return null;
 
@@ -778,22 +783,39 @@ export default function AdminDashboard({
     setMemCropPointerId(null);
   };
 
-  const openMemCropForPhoto = (src: string) => {
+  const openMemCropForPhoto = (src: string, targetId: string) => {
+    setMemCropTargetId(targetId);
     setMemCropZoom(1);
     setMemCropDrag({ x: 0, y: 0 });
     setMemCropSrc(src);
   };
 
+  const closeMemCrop = () => {
+    setMemCropSrc('');
+    setMemCropTargetId(null);
+    setMemCropZoom(1);
+    setMemCropDrag({ x: 0, y: 0 });
+  };
+
   const applyMemCrop = () => {
     if (!memCropSrc) return;
+    const targetId = memCropTargetId;
     const { dispW, dispH, dx, dy } = getMemCropGeom();
     const canvas = document.createElement('canvas');
     canvas.width = MEM_CROP_OUT_W;
     canvas.height = MEM_CROP_OUT_H;
     const ctx = canvas.getContext('2d');
     const img = new Image();
+    const applyCroppedImage = (nextImage: string) => {
+      if (targetId) {
+        setNewChildMemImages((prev) =>
+          prev.map((item) => (item.id === targetId ? { ...item, image: nextImage } : item))
+        );
+      }
+      closeMemCrop();
+    };
     img.onload = () => {
-      if (!ctx) { setNewChildMemImage(memCropSrc); setMemCropSrc(''); return; }
+      if (!ctx) { applyCroppedImage(memCropSrc); return; }
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, MEM_CROP_OUT_W, MEM_CROP_OUT_H);
       const k = MEM_CROP_OUT_W / MEM_CROP_W;
@@ -804,12 +826,9 @@ export default function AdminDashboard({
         dispW * k,
         dispH * k
       );
-      setNewChildMemImage(canvas.toDataURL('image/jpeg', 0.88));
-      setMemCropSrc('');
-      setMemCropZoom(1);
-      setMemCropDrag({ x: 0, y: 0 });
+      applyCroppedImage(canvas.toDataURL('image/jpeg', 0.88));
     };
-    img.onerror = () => { setNewChildMemImage(memCropSrc); setMemCropSrc(''); };
+    img.onerror = () => applyCroppedImage(memCropSrc);
     img.src = memCropSrc;
   };
 
@@ -1117,61 +1136,99 @@ export default function AdminDashboard({
     setNewChildMemEvent('');
     setNewChildMemDate('Current Term');
     setNewChildMemDesc('');
-    setNewChildMemImage('');
+    setNewChildMemImages([]);
+    setChildMemImageUploading(false);
     setNewChildMemVideo('');
+    closeMemCrop();
   };
 
   const startEditChildMemory = (m: ChildrenMemoryPhoto) => {
+    closeMemCrop();
     setEditingChildMemoryId(m.id);
     setNewChildMemTitle(m.title);
     setNewChildMemEvent(m.event);
     setNewChildMemDate(m.date);
     setNewChildMemDesc(m.description);
-    setNewChildMemImage(m.image);
+    setNewChildMemImages([{ id: `edit-${m.id}`, image: m.image }]);
     setNewChildMemVideo(m.video || '');
     setIsAddingChildMemory(true);
   };
 
   const handleAddChildMemorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newChildMemTitle.trim()) return;
-    const video = newChildMemVideo.trim() || undefined;
-    let image = newChildMemImage;
-    if (!image && video) {
-      image = await captureVideoPoster(video);
-    }
-    if (!image) {
-      showFeedback(am ? 'እባክዎ ለዚህ ትዝታ መጀመሪያ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
+    const title = newChildMemTitle.trim();
+    if (!title) {
+      showFeedback(am ? 'እባክዎ የትዝታውን ርዕስ ያስገቡ።' : 'Please enter a memory title first.');
       return;
     }
-
+    const video = newChildMemVideo.trim() || undefined;
+    const images = newChildMemImages.map((item) => item.image).filter(Boolean);
     const event = newChildMemEvent.trim() || 'General';
+    const date = newChildMemDate.trim() || 'Current Term';
+    const description = newChildMemDesc.trim() || 'Sunday school children memory photo.';
 
     if (editingChildMemoryId) {
       const existing = childMemories.find((x) => x.id === editingChildMemoryId);
+      let image = images[0] || '';
+      if (!image && video) {
+        image = (await captureVideoPoster(video)) || '';
+      }
+      if (!image) {
+        showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
+        return;
+      }
       if (existing) {
         updateChildrenMemory({
           ...existing,
-          title: newChildMemTitle.trim(),
-          description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
+          title,
+          description,
           event,
-          date: newChildMemDate.trim() || 'Current Term',
+          date,
           image,
           video,
         });
       }
       showFeedback(am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory updated!');
     } else {
-      addChildrenMemory({
-        id: `child-mem-${Date.now()}`,
-        title: newChildMemTitle.trim(),
-        description: newChildMemDesc.trim() || 'Sunday school children memory photo.',
-        event,
-        date: newChildMemDate.trim() || 'Current Term',
-        image,
-        video,
-      });
-      showFeedback(am ? 'አዲስ የልጆች ትዝታ ተቀምጧል!' : 'New children memory added to the gallery!');
+      if (!images.length && !video) {
+        showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
+        return;
+      }
+      const stamp = Date.now();
+      if (images.length) {
+        images.forEach((image, index) => {
+          addChildrenMemory({
+            id: `child-mem-${stamp}-${index}`,
+            title: images.length > 1 ? `${title} ${index + 1}` : title,
+            description,
+            event,
+            date,
+            image,
+            video: index === 0 ? video : undefined,
+          });
+        });
+        showFeedback(
+          am
+            ? `${images.length} የልጆች ትዝታዎች ተቀምጠዋል!`
+            : `${images.length} children memories added to the gallery!`
+        );
+      } else if (video) {
+        const poster = await captureVideoPoster(video);
+        if (!poster) {
+          showFeedback(am ? 'የቪዲዮ ፖስተር ማውጣት አልተቻለም።' : 'Could not generate a video poster. Please try another video.');
+          return;
+        }
+        addChildrenMemory({
+          id: `child-mem-${stamp}`,
+          title,
+          description,
+          event,
+          date,
+          image: poster,
+          video,
+        });
+        showFeedback(am ? 'አዲስ የቪዲዮ ትዝታ ተቀምጧል!' : 'New video memory added to the gallery!');
+      }
     }
 
     resetChildMemoryForm();
@@ -1188,9 +1245,11 @@ export default function AdminDashboard({
       return;
     }
     setNewChildMemVideo(video);
-    if (!newChildMemImage) {
+    if (!newChildMemImages.length) {
       const poster = await captureVideoPoster(video);
-      if (poster) setNewChildMemImage(poster);
+      if (poster) {
+        setNewChildMemImages([{ id: `poster-${Date.now()}`, image: poster }]);
+      }
     }
     e.target.value = '';
     showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready. Save to add it to Our Memories.');
@@ -1203,25 +1262,12 @@ export default function AdminDashboard({
     showFeedback(am ? 'የምድቡ ስም ተስተካክሏል!' : 'Filter event name updated!');
   };
 
-  const handleChildMemoryPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      openMemCropForPhoto(String(reader.result || ''));
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+  const removeChildMemoryDraftImage = (id: string) => {
+    setNewChildMemImages((prev) => prev.filter((item) => item.id !== id));
+    if (memCropTargetId === id) closeMemCrop();
   };
 
-  const resetBulkChildMemoryForm = () => {
-    setBulkChildMemItems([]);
-    setBulkChildMemEvent('');
-    setBulkChildMemDate('Current Term');
-    setBulkChildMemDesc('');
-  };
-
-  const handleChildMemoryBulkUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChildMemoryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files: File[] = [];
     if (e.target.files) {
       for (let fileIndex = 0; fileIndex < e.target.files.length; fileIndex += 1) {
@@ -1233,62 +1279,34 @@ export default function AdminDashboard({
     }
     e.target.value = '';
     if (!files.length) return;
-    setBulkChildMemUploading(true);
-    const defaultEvent = bulkChildMemEvent.trim();
+
+    const selected = editingChildMemoryId ? [files[0]] : files;
+    setChildMemImageUploading(true);
     const stamp = Date.now();
-    const nextItems: BulkChildMemoryItem[] = [];
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
-      const image = await readImageAsDataUrl(file, 1400, 0.82);
+    const nextItems: ChildMemoryImageDraft[] = [];
+    for (let index = 0; index < selected.length; index += 1) {
+      const image = await readImageAsDataUrl(selected[index], 1400, 0.82);
       if (!image) continue;
-      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
       nextItems.push({
-        id: `bulk-${stamp}-${index}`,
-        fileName: file.name,
+        id: `draft-${stamp}-${index}-${Math.random().toString(36).slice(2, 6)}`,
         image,
-        title: (cleanName || `Memory ${index + 1}`).slice(0, 80),
-        event: defaultEvent,
       });
     }
-    setBulkChildMemUploading(false);
-    if (nextItems.length) {
-      setBulkChildMemItems((prev) => [...prev, ...nextItems]);
-      showFeedback(am ? `${nextItems.length} ፎቶዎች ተዘጋጅተዋል።` : `${nextItems.length} photo${nextItems.length === 1 ? '' : 's'} ready to assign and save.`);
-    } else {
+    setChildMemImageUploading(false);
+    if (!nextItems.length) {
       showFeedback(am ? 'ፎቶዎቹን ማንበብ አልተቻለም።' : 'Could not read those photos. Please try again.');
-    }
-  };
-
-  const updateBulkChildMemoryItem = (id: string, patch: Partial<Pick<BulkChildMemoryItem, 'title' | 'event'>>) => {
-    setBulkChildMemItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  };
-
-  const removeBulkChildMemoryItem = (id: string) => {
-    setBulkChildMemItems((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const handleBulkChildMemorySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!bulkChildMemItems.length) {
-      showFeedback(am ? 'እባክዎ መጀመሪያ ፎቶዎችን ይምረጡ።' : 'Please choose photos to upload first.');
       return;
     }
-    const fallbackEvent = bulkChildMemEvent.trim() || 'General';
-    const date = bulkChildMemDate.trim() || 'Current Term';
-    const description = bulkChildMemDesc.trim() || 'Sunday school children memory photo.';
-    const stamp = Date.now();
-    bulkChildMemItems.forEach((item, index) => {
-      addChildrenMemory({
-        id: `child-mem-${stamp}-${index}`,
-        title: item.title.trim() || item.fileName,
-        description,
-        event: item.event.trim() || fallbackEvent,
-        date,
-        image: item.image,
-      });
-    });
-    showFeedback(am ? `${bulkChildMemItems.length} የልጆች ትዝታ ፎቶዎች ተቀምጠዋል!` : `${bulkChildMemItems.length} children memories added!`);
-    resetBulkChildMemoryForm();
+    if (editingChildMemoryId) {
+      setNewChildMemImages(nextItems.slice(0, 1));
+    } else {
+      setNewChildMemImages((prev) => [...prev, ...nextItems]);
+    }
+    showFeedback(
+      am
+        ? `${nextItems.length} ፎቶ${nextItems.length === 1 ? '' : 'ዎች'} ተዘጋጅቷል።`
+        : `${nextItems.length} photo${nextItems.length === 1 ? '' : 's'} ready to save.`
+    );
   };
 
   const filteredChildMemories = childMemories.filter((m) => {
@@ -1431,6 +1449,28 @@ export default function AdminDashboard({
       showFeedback(am ? 'መልእክት ሳጥኑ ተሰብስቧል።' : 'Inbox refreshed.');
     } finally {
       setInboxRefreshing(false);
+    }
+  };
+
+  const handleDeleteAdminMessageClick = async (type: 'inbox' | 'sent', id: number) => {
+    const key = `${type}-${id}`;
+    if (deletingMessageKey) return;
+    const prompt = type === 'inbox'
+      ? (am ? `ይህን የገባ መልእክት በቋሚነት ይሰርዙ?` : 'Delete this inbox message permanently?')
+      : (am ? `ይህን የተላከ መልእክት በቋሚነት ይሰርዙ?` : 'Delete this sent message permanently?');
+    if (!confirm(prompt)) return;
+    setDeletingMessageKey(key);
+    try {
+      const result = await onDeleteAdminMessage?.(type, id);
+      if (!result || !result.ok) {
+        showFeedback(result?.error || (am ? 'መልእክቱን መሰረዝ አልተቻለም።' : 'Unable to delete the message.'));
+        return;
+      }
+      showFeedback(type === 'inbox'
+        ? (am ? 'የገባው መልእክት ተሰርዟል።' : 'Inbox message deleted.')
+        : (am ? 'የተላከው መልእክት ተሰርዟል።' : 'Sent message deleted.'));
+    } finally {
+      setDeletingMessageKey(null);
     }
   };
 
@@ -2020,7 +2060,7 @@ export default function AdminDashboard({
 
                   {/* Add / Edit Memory Form */}
                   {isAddingChildMemory && (
-                    <form onSubmit={handleAddChildMemorySubmit} className="bg-pink-50/70 p-5 rounded-3xl border border-pink-200 space-y-4 text-sm font-medium shadow-sm">
+                    <form id="child-memory-form" onSubmit={handleAddChildMemorySubmit} className="bg-pink-50/70 p-5 rounded-3xl border border-pink-200 space-y-4 text-sm font-medium shadow-sm scroll-mt-4">
                       <div className="flex items-center justify-between border-b border-pink-200 pb-3 gap-2">
                         <h4 className="text-sm font-black text-pink-900 flex items-center gap-2">
                           <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" />
@@ -2048,6 +2088,13 @@ export default function AdminDashboard({
                             placeholder={am ? 'ለምሳሌ፡ የእሁድ የመዝሙር ጊዜ' : 'e.g. Sunday Choir Time'}
                             className="input"
                           />
+                          {!editingChildMemoryId && newChildMemImages.length > 1 && (
+                            <p className="text-[11px] text-pink-700 font-medium mt-1">
+                              {am
+                                ? 'እያንዳንዱ ፎቶ የተለየ ትዝታ ሆኖ ይቀመጣል፤ ርዕሶቹ ከ1 እስከ ቁጥሩ ይቀጥላሉ።'
+                                : `Each photo becomes its own memory with numbered titles (“${newChildMemTitle.trim() || 'Title'} 1”, “${newChildMemTitle.trim() || 'Title'} 2”, …).`}
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -2098,43 +2145,99 @@ export default function AdminDashboard({
                         </div>
                       </div>
 
-                      <div className="rounded-2xl border border-pink-200 bg-white p-4 space-y-2">
-                        <span className="label flex items-center gap-1.5">
-                          <Camera className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'የትዝታ ፎቶ (ይስቀሉ)' : 'Memory Photo (Upload)'}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="w-28 aspect-4/3 rounded-lg overflow-hidden border border-pink-200 bg-slate-100 flex items-center justify-center shrink-0">
-                            {newChildMemImage ? (
-                              <img src={newChildMemImage} alt="Memory preview" className="w-full h-full object-cover" />
-                            ) : (
-                              <ImageIcon className="w-6 h-6 text-slate-300" aria-hidden="true" />
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <label className="btn btn-pink cursor-pointer !mb-0">
-                              {newChildMemImage ? (am ? 'ሌላ ፎቶ ምረጥ' : 'Choose Different Photo') : (am ? 'ፎቶ ምረጥ' : 'Choose Photo')}
-                              <input type="file" accept="image/*" className="hidden" onChange={handleChildMemoryPhotoUpload} />
-                            </label>
-                            {newChildMemImage && (
-                              <>
+                      <div className="rounded-2xl border border-pink-200 bg-white p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="label flex items-center gap-1.5 !mb-0">
+                            <Camera className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" />
+                            {editingChildMemoryId
+                              ? (am ? 'ፎቶውን በሌላ ተካ' : 'Replace Photo')
+                              : (am ? 'የትዝታ ፎቶዎች (ብዙ መምረጥ ይችላሉ)' : 'Memory Photos (choose one or many)')}
+                          </span>
+                          {newChildMemImages.length > 0 && (
+                            <span className="text-[11px] font-bold text-pink-700 bg-pink-50 border border-pink-200 rounded-full px-2.5 py-1">
+                              {newChildMemImages.length} {am ? 'ፎቶ' : newChildMemImages.length === 1 ? 'photo' : 'photos'}
+                            </span>
+                          )}
+                        </div>
+
+                        {newChildMemImages.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {newChildMemImages.map((item, index) => (
+                              <div key={item.id} className="relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100">
+                                <div className="aspect-4/3">
+                                  <img
+                                    src={item.image}
+                                    alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
                                 <button
                                   type="button"
-                                  onClick={() => openMemCropForPhoto(newChildMemImage)}
-                                  className="btn btn-xs min-h-11 bg-pink-100 hover:bg-pink-200 text-pink-700"
+                                  onClick={() => removeChildMemoryDraftImage(item.id)}
+                                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-colors"
+                                  aria-label={am ? `ፎቶ ${index + 1} አስወግድ` : `Remove photo ${index + 1}`}
+                                  title={am ? 'አስወግድ' : 'Remove photo'}
+                                >
+                                  <X className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openMemCropForPhoto(item.image, item.id)}
+                                  className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-pink-50 text-pink-700 px-2.5 py-1.5 text-[11px] font-bold shadow-md"
                                 >
                                   <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Adjust'}
                                 </button>
-                                <button type="button" onClick={() => setNewChildMemImage('')} className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700">
-                                  {am ? 'አስወግድ' : 'Remove'}
-                                </button>
-                              </>
-                            )}
+                                {index === 0 && newChildMemVideo && (
+                                  <span className="absolute top-2 left-2 rounded-full bg-pink-600 text-white text-[10px] font-bold px-2 py-1 shadow-md">
+                                    {am ? 'የቪዲዮ ፖስተር' : 'Video poster'}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
                           </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className={`btn btn-pink cursor-pointer !mb-0 ${childMemImageUploading ? 'opacity-60 pointer-events-none' : ''}`}>
+                            <Camera className="w-4 h-4" aria-hidden="true" />
+                            {childMemImageUploading
+                              ? (am ? 'ፎቶዎችን በማንበብ ላይ...' : 'Reading photos...')
+                              : editingChildMemoryId
+                                ? (am ? 'ሌላ ፎቶ ምረጥ' : 'Choose Different Photo')
+                                : newChildMemImages.length > 0
+                                  ? (am ? 'ተጨማሪ ፎቶዎችን ምረጥ' : 'Add More Photos')
+                                  : (am ? 'ፎቶዎችን ምረጥ' : 'Choose Photos')}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple={!editingChildMemoryId}
+                              className="hidden"
+                              onChange={handleChildMemoryPhotoUpload}
+                              disabled={childMemImageUploading}
+                            />
+                          </label>
+                          {!editingChildMemoryId && newChildMemImages.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                closeMemCrop();
+                                setNewChildMemImages([]);
+                              }}
+                              className="btn btn-xs min-h-11 bg-slate-100 hover:bg-slate-200 text-slate-600"
+                            >
+                              {am ? 'ሁሉንም አጽዳ' : 'Clear All'}
+                            </button>
+                          )}
                         </div>
+
                         <p className="text-[11px] text-slate-500 font-medium">
-                          {am
-                            ? 'ፎቶው በመነሻው ገጽ ላይ እንደሚታየው 4:3 ቅርጽ ይቀረጻል። ከመመዝገብዎ በፊት «አስተካክል» ይጫኑ።'
-                            : 'Photo is framed 4:3 exactly like the Our Memories card. Press “Adjust” to zoom and reposition before saving.'}
+                          {editingChildMemoryId
+                            ? (am
+                              ? 'የተመረጠው ፎቶ በ4:3 ቅርጽ ይቀረጻል። «አስተካክል» በመጫን ይስተካክሉ።'
+                              : 'The replacement photo is framed 4:3 like the Our Memories card. Press “Adjust” to zoom and reposition.')
+                            : (am
+                              ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ማንኛውንም ፎቶ ለማስወገድ በX ምልክቱ ይጫኑ፤ «አስተካክል» በመጫን ቅርጹን ያስተካክሉ። እያንዳንዱ ፎቶ ከላይ ካሉት መረጃዎች ጋር የተለየ ትዝታ ሆኖ ይቀመጣል።'
+                              : 'Select several photos at once. Tap the X on any photo to remove it, or “Adjust” to frame it in 4:3. Each photo is saved as its own memory with the event, date, and description above.')}
                         </p>
                       </div>
 
@@ -2147,7 +2250,7 @@ export default function AdminDashboard({
                             {newChildMemVideo ? (
                               <video
                                 src={newChildMemVideo}
-                                poster={newChildMemImage || undefined}
+                                poster={newChildMemImages[0]?.image || undefined}
                                 muted
                                 playsInline
                                 preload="metadata"
@@ -2176,8 +2279,8 @@ export default function AdminDashboard({
                         </div>
                         <p className="text-[11px] text-slate-500 font-medium">
                           {am
-                            ? 'ከ5 ሜባ በታች የሆነ አጭር ቁመታዊ ቪዲዮ (MP4/WebM)። ፎቶ ካልመረጡ የፖስተር ፍሬም በራስ-ሰር ይፈጠራል።'
-                            : 'Short vertical MP4/WebM clip under 5 MB. If no photo is chosen, a poster frame is generated automatically.'}
+                            ? 'ከ5 ሜባ በታች የሆነ አጭር ቁመታዊ ቪዲዮ (MP4/WebM)። ከብዙ ፎቶዎች ጋር ከተመረጠ ቪዲዮው ከመጀመሪያው ፎቶ ጋር ይቀመጣል። ፎቶ ካልመረጡ የፖስተር ፍሬም በራስ-ሰር ይፈጠራል።'
+                            : 'Short vertical MP4/WebM clip under 5 MB. With multiple photos, the video is saved with the first photo; with no photo, a poster frame is generated automatically.'}
                         </p>
                       </div>
 
@@ -2191,147 +2294,6 @@ export default function AdminDashboard({
                       </div>
                     </form>
                   )}
-
-                  {/* Bulk photo uploader: choose many photos and assign each event */}
-                  <div className="card p-5 space-y-4 text-left border border-pink-100">
-                    <div className="space-y-1">
-                      <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                        <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" />
-                        {am ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ስቀል' : 'Bulk Upload Photos'}
-                      </h4>
-                      <p className="text-xs text-slate-500">
-                        {am
-                          ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ለእያንዳንዱ ፎቶ የተለየ ክስተት መመደብ ይችላሉ።'
-                          : 'Choose multiple photos at once, then assign each photo its own event — use the same event for one album or different events per photo.'}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label htmlFor="bulk-child-mem-event" className="label">{am ? 'ነባሪ ክስተት' : 'Default Event'}</label>
-                        <input
-                          id="bulk-child-mem-event"
-                          type="text"
-                          list="child-mem-events-bulk"
-                          value={bulkChildMemEvent}
-                          onChange={(e) => setBulkChildMemEvent(e.target.value)}
-                          placeholder={am ? 'ለምሳሌ፦ የእሁድ ምልጃ' : 'e.g. Sunday Worship'}
-                          className="input font-semibold"
-                        />
-                        <datalist id="child-mem-events-bulk">
-                          {childMemoryEvents.map((ev) => (
-                            <option key={ev} value={ev} />
-                          ))}
-                        </datalist>
-                      </div>
-                      <div>
-                        <label htmlFor="bulk-child-mem-date" className="label">{am ? 'ቀን / ወቅት' : 'Date / Period'}</label>
-                        <input
-                          id="bulk-child-mem-date"
-                          type="text"
-                          value={bulkChildMemDate}
-                          onChange={(e) => setBulkChildMemDate(e.target.value)}
-                          placeholder="e.g. January 2026"
-                          className="input"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="bulk-child-mem-desc" className="label">{am ? 'መግለጫ' : 'Description'}</label>
-                        <input
-                          id="bulk-child-mem-desc"
-                          type="text"
-                          value={bulkChildMemDesc}
-                          onChange={(e) => setBulkChildMemDesc(e.target.value)}
-                          placeholder={am ? 'ለሁሉም ፎቶዎች አጭር መግለጫ' : 'Shared description for these photos'}
-                          className="input"
-                        />
-                      </div>
-                    </div>
-
-                    <label className={`btn btn-pink cursor-pointer !mb-0 w-full sm:w-auto ${bulkChildMemUploading ? 'opacity-60 pointer-events-none' : ''}`}>
-                      <Camera className="w-4 h-4" aria-hidden="true" />
-                      {bulkChildMemUploading
-                        ? (am ? 'ፎቶዎችን በማንበብ ላይ...' : 'Reading photos...')
-                        : (am ? 'ብዙ ፎቶዎችን ምረጥ' : 'Choose Multiple Photos')}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={handleChildMemoryBulkUpload}
-                        disabled={bulkChildMemUploading}
-                      />
-                    </label>
-
-                    {bulkChildMemItems.length > 0 && (
-                      <form onSubmit={handleBulkChildMemorySubmit} className="space-y-3 border-t border-pink-100 pt-4">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                          {bulkChildMemItems.map((item, index) => (
-                            <div key={item.id} className="flex gap-3 rounded-2xl border border-pink-200 bg-pink-50/50 p-3">
-                              <img
-                                src={item.image}
-                                alt={item.title}
-                                className="w-20 h-20 rounded-xl object-cover border border-pink-200 shrink-0 bg-white"
-                              />
-                              <div className="flex-1 min-w-0 space-y-2">
-                                <div>
-                                  <label htmlFor={`bulk-title-${item.id}`} className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                    {am ? `ርዕስ ${index + 1}` : `Title ${index + 1}`}
-                                  </label>
-                                  <input
-                                    id={`bulk-title-${item.id}`}
-                                    type="text"
-                                    value={item.title}
-                                    onChange={(e) => updateBulkChildMemoryItem(item.id, { title: e.target.value })}
-                                    className="input !min-h-10 !py-1.5 text-sm"
-                                    aria-label={am ? `የፎቶ ${index + 1} ርዕስ` : `Title for photo ${index + 1}`}
-                                  />
-                                </div>
-                                <div>
-                                  <label htmlFor={`bulk-event-${item.id}`} className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                    {am ? 'ክስተት' : 'Event'}
-                                  </label>
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      id={`bulk-event-${item.id}`}
-                                      type="text"
-                                      list="child-mem-events-bulk"
-                                      value={item.event}
-                                      onChange={(e) => updateBulkChildMemoryItem(item.id, { event: e.target.value })}
-                                      placeholder={bulkChildMemEvent || 'General'}
-                                      className="input !min-h-10 !py-1.5 text-sm font-semibold flex-1"
-                                      aria-label={am ? `የፎቶ ${index + 1} ክስተት` : `Event for photo ${index + 1}`}
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => removeBulkChildMemoryItem(item.id)}
-                                      className="w-10 h-10 rounded-full bg-white text-red-600 hover:bg-red-50 border border-red-100 flex items-center justify-center shrink-0"
-                                      aria-label={am ? `ፎቶ ${index + 1} አስወግድ` : `Remove photo ${index + 1}`}
-                                    >
-                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={resetBulkChildMemoryForm}
-                            className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 w-full sm:w-auto"
-                          >
-                            {am ? 'አጽዳ' : 'Clear'}
-                          </button>
-                          <button type="submit" className="btn btn-pink w-full sm:w-auto">
-                            <Save className="w-4 h-4" aria-hidden="true" />
-                            {am ? `${bulkChildMemItems.length} ትዝታዎችን አስቀምጥ` : `Save ${bulkChildMemItems.length} Memories`}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </div>
 
                   {/* Memory photo adjustment (4:3 preview matching the main page) */}
                   {memCropSrc && (
@@ -2350,7 +2312,7 @@ export default function AdminDashboard({
                           </div>
                           <button
                             type="button"
-                            onClick={() => setMemCropSrc('')}
+                            onClick={closeMemCrop}
                             className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 shrink-0"
                             aria-label={am ? 'ዝጋ' : 'Cancel'}
                           >
@@ -2394,7 +2356,7 @@ export default function AdminDashboard({
                         <div className="flex flex-col sm:flex-row gap-2 sm:justify-end">
                           <button
                             type="button"
-                            onClick={() => setMemCropSrc('')}
+                            onClick={closeMemCrop}
                             className="btn bg-slate-100 hover:bg-slate-200 text-slate-700 w-full sm:w-auto"
                           >
                             {am ? 'ሰርዝ' : 'Cancel'}
@@ -3116,9 +3078,21 @@ export default function AdminDashboard({
                                       <> · {inboxDateLabel(msg.created_at)}</>
                                     </p>
                                   </div>
-                                  <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 shrink-0">
-                                    <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
-                                  </span>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                                      <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => { void handleDeleteAdminMessageClick('inbox', msg.id); }}
+                                      disabled={deletingMessageKey !== null}
+                                      className="w-9 h-9 rounded-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                      aria-label={am ? 'መልእክቱን ሰርዝ' : 'Delete message'}
+                                      title={am ? 'ሰርዝ' : 'Delete message'}
+                                    >
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                    </button>
+                                  </div>
                                 </div>
 
                                 <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
@@ -3171,9 +3145,21 @@ export default function AdminDashboard({
                                   {msg.sent_by ? `${am ? 'ከ' : 'From'}: ${msg.sent_by} · ` : ''}{inboxDateLabel(msg.created_at)}
                                 </p>
                               </div>
-                              <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 shrink-0">
-                                <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
-                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                                  <Clock className="w-3 h-3" aria-hidden="true" /> #{msg.id}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => { void handleDeleteAdminMessageClick('sent', msg.id); }}
+                                  disabled={deletingMessageKey !== null}
+                                  className="w-9 h-9 rounded-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                  aria-label={am ? 'የተላከውን መልእክት ሰርዝ' : 'Delete sent message'}
+                                  title={am ? 'ሰርዝ' : 'Delete message'}
+                                >
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
                             </div>
 
                             <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">

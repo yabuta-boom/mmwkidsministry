@@ -28,7 +28,7 @@ $adminActions = [
     'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin', 'memory_gallery_toggle_billboard',
     'children_gallery_add', 'children_gallery_update', 'children_gallery_delete',
     'children_gallery_toggle_pin', 'children_gallery_rename_event',
-    'contact_reply', 'admin_message_send',
+    'contact_reply', 'admin_message_send', 'messages_delete',
 ];
 
 if ($action === '') {
@@ -444,6 +444,23 @@ try {
             mmw_action_admin_delete('children_gallery', $body);
         case 'children_gallery_toggle_pin':
             mmw_action_admin_toggle('children_gallery', 'pinned', $body);
+        case 'messages_delete': {
+            $type = (string)($body['type'] ?? '');
+            $id = (int)($body['id'] ?? 0);
+            if ($id <= 0) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid message id is required.']);
+            }
+            $table = $type === 'sent' ? 'sent_messages' : ($type === 'inbox' ? 'contact_messages' : '');
+            if ($table === '') {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid message type is required.']);
+            }
+            $stmt = mmw_db()->prepare("DELETE FROM `{$table}` WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            if ($stmt->rowCount() === 0) {
+                mmw_json_response(404, ['ok' => false, 'error' => 'Message not found.']);
+            }
+            mmw_json_response(200, ['ok' => true, 'deleted' => true]);
+        }
         case 'admin_message_send': {
             $pdo = mmw_db();
             $contactId = (int)($body['contactMessageId'] ?? 0);

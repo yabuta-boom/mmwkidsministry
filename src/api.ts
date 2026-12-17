@@ -244,6 +244,10 @@ export async function sendAdminMessage(payload: SendAdminMessagePayload): Promis
   return apiAction('admin_message_send', { ...payload });
 }
 
+export async function deleteAdminMessage(type: 'inbox' | 'sent', id: number): Promise<ActionResponse> {
+  return apiAction('messages_delete', { type, id });
+}
+
 export async function logoutMember(): Promise<void> {
   await apiAction('member_logout');
 }

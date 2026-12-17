@@ -20,7 +20,7 @@ import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, ContactMessage, MemberActivity, SentMessage } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
+import { apiAction, deleteAdminMessage, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
 
@@ -335,6 +335,22 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleDeleteAdminMessage = async (
+    type: 'inbox' | 'sent',
+    id: number
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const result = await deleteAdminMessage(type, id);
+    if (!result.ok) {
+      return { ok: false, error: result.error || 'Unable to delete the message right now.' };
+    }
+    if (type === 'inbox') {
+      setContactMessages((prev) => prev.filter((m) => m.id !== id));
+    } else {
+      setSentMessages((prev) => prev.filter((m) => m.id !== id));
+    }
+    return { ok: true };
+  };
+
   const handleMemberRequestUpdated = (updatedRequest: MembershipRequest) => {
     setMembershipRequests((prev) => {
       if (prev.some((r) => r.id === updatedRequest.id)) {
@@ -640,6 +656,7 @@ export default function App() {
           memberActivity={memberActivity}
           sentMessages={sentMessages}
           onSendAdminMessage={handleSendAdminMessage}
+          onDeleteAdminMessage={handleDeleteAdminMessage}
           onRefreshAdminData={loadAdminData}
           onNavigateTab={(tab) => {
             setIsAdminOpen(false);
