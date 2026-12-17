@@ -10,6 +10,7 @@ import {
   schoolKidsSmiling,
   childrenJoy
 } from './data';
+import { apiAction } from './api';
 
 export interface MemoryPhotoItem {
   id: string;
@@ -26,10 +27,7 @@ export interface MemoryPhotoItem {
 
 export type MemoryCategory = MemoryPhotoItem['category'];
 
-const STORAGE_KEY = 'mmw_admin_memory_gallery_v2';
-const OLD_STORAGE_KEY = 'mmw_admin_memory_gallery';
-
-const INITIAL_SEED: MemoryPhotoItem[] = [
+export const INITIAL_MEMORY_GALLERY: MemoryPhotoItem[] = [
   {
     id: 'mem-1',
     title: 'Sunday Bible Class & Writing Practice',
@@ -123,71 +121,68 @@ const INITIAL_SEED: MemoryPhotoItem[] = [
   }
 ];
 
-let cache: MemoryPhotoItem[] | null = null;
+let cache: MemoryPhotoItem[] = INITIAL_MEMORY_GALLERY.map((item) => ({ ...item }));
 const listeners = new Set<() => void>();
 
-function load(): MemoryPhotoItem[] {
-  if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      cache = JSON.parse(raw) as MemoryPhotoItem[];
-    } else {
-      // One-time migration: carry over memories saved under the old key,
-      // then top up with the (now 10) seed photos so the hub always has 10.
-      const oldRaw = localStorage.getItem(OLD_STORAGE_KEY);
-      const oldItems = oldRaw ? (JSON.parse(oldRaw) as MemoryPhotoItem[]) : [];
-      const merged = [...oldItems];
-      INITIAL_SEED.forEach((seed) => {
-        if (!merged.some((m) => m.id === seed.id)) merged.push(seed);
-      });
-      cache = merged;
-    }
-  } catch {
-    cache = INITIAL_SEED;
-  }
-  persist();
-  return cache;
-}
-
-function persist() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
-  } catch {
-    // ignore storage write errors (e.g. private mode)
-  }
+function cloneInitial(): MemoryPhotoItem[] {
+  return INITIAL_MEMORY_GALLERY.map((item) => ({ ...item }));
 }
 
 function emit() {
   listeners.forEach((fn) => fn());
 }
 
+function settle(snapshot: MemoryPhotoItem[], action: string, payload: Record<string, unknown>) {
+  void apiAction(action, payload).then((result) => {
+    if (!result.ok) {
+      cache = snapshot;
+      emit();
+      console.error(`Gallery save failed: ${result.error || action}`);
+      return;
+    }
+    const originalId = typeof payload.id === 'string' ? payload.id : '';
+    if (result.id && originalId && result.id !== originalId) {
+      cache = cache.map((item) => (item.id === originalId ? { ...item, id: result.id as string } : item));
+      emit();
+    }
+  });
+}
+
+export function hydrateMemories(items: MemoryPhotoItem[]) {
+  cache = Array.isArray(items) ? items.map((item) => ({ ...item })) : [];
+  emit();
+}
+
 export function getMemories(): MemoryPhotoItem[] {
-  return load();
+  return cache;
 }
 
 export function addMemory(item: MemoryPhotoItem) {
-  cache = [item, ...load()];
-  persist();
+  const snapshot = cache;
+  cache = [item, ...cache];
   emit();
+  settle(snapshot, 'memory_gallery_add', { item });
 }
 
 export function removeMemory(id: string) {
-  cache = load().filter((x) => x.id !== id);
-  persist();
+  const snapshot = cache;
+  cache = cache.filter((item) => item.id !== id);
   emit();
+  settle(snapshot, 'memory_gallery_delete', { id });
 }
 
 export function togglePin(id: string) {
-  cache = load().map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x));
-  persist();
+  const snapshot = cache;
+  cache = cache.map((item) => (item.id === id ? { ...item, pinned: !item.pinned } : item));
   emit();
+  settle(snapshot, 'memory_gallery_toggle_pin', { id });
 }
 
 export function toggleBillboard(id: string) {
-  cache = load().map((x) => (x.id === id ? { ...x, billboard: !x.billboard } : x));
-  persist();
+  const snapshot = cache;
+  cache = cache.map((item) => (item.id === id ? { ...item, billboard: !item.billboard } : item));
   emit();
+  settle(snapshot, 'memory_gallery_toggle_billboard', { id });
 }
 
 export function subscribe(fn: () => void): () => void {
@@ -198,7 +193,6 @@ export function subscribe(fn: () => void): () => void {
 }
 
 export function resetMemories() {
-  cache = INITIAL_SEED.map((x) => ({ ...x }));
-  persist();
+  cache = cloneInitial();
   emit();
 }

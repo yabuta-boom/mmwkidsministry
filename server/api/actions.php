@@ -1,0 +1,398 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__, 2) . '/.mmw/bootstrap.php';
+
+mmw_require_method('POST');
+
+$body = mmw_read_json_body();
+$action = trim((string)($body['action'] ?? ''));
+
+$publicActions = [
+    'prayer_add',
+    'prayer_like',
+    'payment_proof_add',
+    'membership_request_add',
+    'member_login',
+    'member_giving',
+    'member_logout',
+];
+
+$adminActions = [
+    'children_add', 'children_update', 'children_delete',
+    'prayers_update', 'prayers_delete',
+    'donations_add', 'donations_delete',
+    'payment_proofs_update', 'payment_proofs_delete', 'payment_proofs_mark_counted',
+    'membership_requests_update', 'membership_requests_delete',
+    'expenses_add', 'expenses_delete',
+    'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin', 'memory_gallery_toggle_billboard',
+    'children_gallery_add', 'children_gallery_update', 'children_gallery_delete',
+    'children_gallery_toggle_pin', 'children_gallery_rename_event',
+];
+
+if ($action === '') {
+    mmw_json_response(400, ['ok' => false, 'error' => 'Action is required.']);
+}
+if (in_array($action, $adminActions, true)) {
+    mmw_require_admin();
+} elseif (!in_array($action, $publicActions, true)) {
+    mmw_json_response(400, ['ok' => false, 'error' => 'Unknown action.']);
+}
+
+function mmw_action_text(array $src, string $key, int $max, bool $required = false, string $default = ''): string
+{
+    $value = $src[$key] ?? $default;
+    if (!is_string($value) && !is_numeric($value)) {
+        $value = $default;
+    }
+    $value = trim((string)$value);
+    if ($required && $value === '') {
+        mmw_json_response(422, ['ok' => false, 'error' => 'Missing required field: ' . $key . '.']);
+    }
+    if (mmw_text_length($value) > $max) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'Field is too long: ' . $key . '.']);
+    }
+    return $value;
+}
+
+function mmw_action_optional_text(array $src, string $key, int $max): ?string
+{
+    if (!array_key_exists($key, $src) || $src[$key] === null) {
+        return null;
+    }
+    $value = mmw_action_text($src, $key, $max);
+    return $value === '' ? null : $value;
+}
+
+function mmw_action_item(array $body): array
+{
+    $item = $body['item'] ?? null;
+    if (!is_array($item)) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'Item payload is required.']);
+    }
+    return $item;
+}
+
+function mmw_action_image(array $src, string $key = 'screenshot', int $maxBytes = 25165824): string
+{
+    $value = $src[$key] ?? '';
+    if (!is_string($value) || $value === '' || !str_starts_with($value, 'data:image/')) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid image screenshot is required.']);
+    }
+    if (strlen($value) > $maxBytes) {
+        mmw_json_response(413, ['ok' => false, 'error' => 'The screenshot is too large.']); 
+    }
+    return $value;
+}
+
+function mmw_action_timestamp(array $src): string
+{
+    $value = $src['timestamp'] ?? '';
+    if (is_string($value) && $value !== '' && strlen($value) <= 40 && strtotime($value) !== false) {
+        return $value;
+    }
+    return gmdate('c');
+}
+
+function mmw_action_enum(array $src, string $key, array $allowed, string $default): string
+{
+    $value = (string)($src[$key] ?? $default);
+    return in_array($value, $allowed, true) ? $value : $default;
+}
+
+function mmw_action_number(array $src, string $key): float
+{
+    $value = $src[$key] ?? null;
+    if (!is_numeric($value)) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid amount is required.']);
+    }
+    $number = (float)$value;
+    if (!is_finite($number) || $number <= 0 || $number > 1000000000) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid amount is required.']);
+    }
+    return $number;
+}
+
+function mmw_action_admin_add(string $collection, array $body): void
+{
+    $item = mmw_action_item($body);
+    $saved = mmw_collection_insert($collection, $item, true, null, false);
+    mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+}
+
+function mmw_action_admin_update(string $collection, array $body): void
+{
+    $item = mmw_action_item($body);
+    $id = (string)($item['id'] ?? '');
+    if (!mmw_store_valid_id($id)) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid item id is required.']);
+    }
+    $saved = mmw_collection_update($collection, $id, $item);
+    mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+}
+
+function mmw_action_admin_delete(string $collection, array $body): void
+{
+    $id = (string)($body['id'] ?? '');
+    if (!mmw_store_valid_id($id)) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid item id is required.']);
+    }
+    $deleted = mmw_collection_delete($collection, $id);
+    mmw_json_response(200, ['ok' => true, 'deleted' => $deleted]);
+}
+
+function mmw_action_admin_toggle(string $collection, string $field, array $body): void
+{
+    $id = (string)($body['id'] ?? '');
+    if (!mmw_store_valid_id($id)) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid item id is required.']);
+    }
+    $item = mmw_collection_patch($collection, $id, static function (array $entry) use ($field): array {
+        $entry[$field] = !($entry[$field] ?? false);
+        return $entry;
+    });
+    mmw_json_response(200, ['ok' => true, 'id' => $id, 'value' => (bool)($item[$field] ?? false)]);
+}
+
+try {
+    switch ($action) {
+        case 'prayer_add': {
+            $item = mmw_action_item($body);
+            $sticker = mmw_action_enum($item, 'sticker', ['heart', 'pray', 'star', 'cross', 'sun'], 'pray');
+            $record = [
+                'id' => mmw_action_text($item, 'id', 120),
+                'author' => mmw_action_text($item, 'author', 120, true),
+                'location' => mmw_action_text($item, 'location', 120, false, 'Global Supporter'),
+                'message' => mmw_action_text($item, 'message', 3000, true),
+                'timestamp' => mmw_action_timestamp($item),
+                'likes' => 0,
+                'sticker' => $sticker,
+            ];
+            foreach (['messageAm' => 3000, 'locationAm' => 120, 'authorAm' => 120] as $field => $max) {
+                $value = mmw_action_optional_text($item, $field, $max);
+                if ($value !== null) {
+                    $record[$field] = $value;
+                }
+            }
+            $saved = mmw_collection_insert('prayers', $record, true, null, true);
+            mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+        }
+
+        case 'prayer_like': {
+            $id = (string)($body['id'] ?? '');
+            if (!mmw_store_valid_id($id)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid prayer id is required.']);
+            }
+            $item = mmw_collection_patch('prayers', $id, static function (array $prayer): array {
+                $prayer['likes'] = max(0, (int)($prayer['likes'] ?? 0)) + 1;
+                return $prayer;
+            });
+            mmw_json_response(200, ['ok' => true, 'id' => $id, 'likes' => (int)$item['likes']]);
+        }
+
+        case 'payment_proof_add': {
+            $item = mmw_action_item($body);
+            $record = [
+                'id' => mmw_action_text($item, 'id', 120),
+                'donorName' => mmw_action_text($item, 'donorName', 160, true),
+                'amount' => mmw_action_number($item, 'amount'),
+                'goal' => mmw_action_enum($item, 'goal', ['children', 'school_build', 'classroom_renovation', 'sunday_school'], 'children'),
+                'message' => mmw_action_optional_text($item, 'message', 3000),
+                'channel' => mmw_action_text($item, 'channel', 120, false, 'Direct Bank Transfer'),
+                'currency' => mmw_action_text($item, 'currency', 12, false, 'ETB'),
+                'screenshot' => mmw_action_image($item),
+                'timestamp' => mmw_action_timestamp($item),
+                'status' => 'received',
+            ];
+            if ($record['message'] === null) {
+                unset($record['message']);
+            }
+            $saved = mmw_collection_insert('payment_proofs', $record, true, null, true);
+            mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+        }
+
+        case 'membership_request_add': {
+            $item = mmw_action_item($body);
+            $record = [
+                'id' => mmw_action_text($item, 'id', 120),
+                'memberType' => mmw_action_enum($item, 'memberType', ['person', 'organization'], 'person'),
+                'name' => mmw_action_text($item, 'name', 160, true),
+                'phone' => mmw_action_text($item, 'phone', 60, true),
+                'email' => mmw_action_optional_text($item, 'email', 180),
+                'amount' => mmw_action_number($item, 'amount'),
+                'monthlyPledge' => mmw_action_number($item, 'amount'),
+                'currency' => mmw_action_enum($item, 'currency', ['ETB', 'USD'], 'ETB'),
+                'frequency' => mmw_action_enum($item, 'frequency', ['monthly', 'yearly', 'three_months'], 'monthly'),
+                'givingLocation' => mmw_action_enum($item, 'givingLocation', ['ethiopia', 'foreign'], 'ethiopia'),
+                'bank' => mmw_action_enum($item, 'bank', ['awash', 'berhan'], 'awash'),
+                'screenshot' => mmw_action_image($item),
+                'timestamp' => mmw_action_timestamp($item),
+                'status' => 'new',
+                'givingLog' => [],
+            ];
+            if ($record['email'] === null) {
+                unset($record['email']);
+            } elseif (!filter_var($record['email'], FILTER_VALIDATE_EMAIL)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Please enter a valid email address.']);
+            }
+            $saved = mmw_collection_insert('membership_requests', $record, true, null, true);
+            mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+        }
+
+        case 'member_login': {
+            $email = strtolower(trim((string)($body['email'] ?? '')));
+            $phone = mmw_normalize_phone((string)($body['phone'] ?? ''));
+            if ($email === '' || $phone === '') {
+                mmw_json_response(422, ['ok' => false, 'error' => 'Email and phone are required.']);
+            }
+            $match = null;
+            foreach (mmw_collection_all('membership_requests') as $request) {
+                $requestEmail = strtolower(trim((string)($request['email'] ?? '')));
+                if ($requestEmail !== $email) {
+                    continue;
+                }
+                if (mmw_normalize_phone((string)($request['phone'] ?? '')) === $phone) {
+                    $match = $request;
+                    break;
+                }
+            }
+            if ($match === null) {
+                usleep(250000);
+                mmw_json_response(401, ['ok' => false, 'error' => 'No member account matches that email and phone.']);
+            }
+            $memberId = (string)($match['id'] ?? '');
+            if (!mmw_store_valid_id($memberId)) {
+                mmw_json_response(401, ['ok' => false, 'error' => 'Member account is invalid.']);
+            }
+            mmw_start_session();
+            session_regenerate_id(true);
+            $_SESSION['mmw_member_id'] = $memberId;
+            $_SESSION['mmw_member_last_seen'] = time();
+            mmw_json_response(200, ['ok' => true, 'member' => $match]);
+        }
+
+        case 'member_giving': {
+            mmw_start_session();
+            $memberId = (string)($_SESSION['mmw_member_id'] ?? '');
+            if (!mmw_store_valid_id($memberId) || mmw_collection_find('membership_requests', $memberId) === null) {
+                mmw_json_response(401, ['ok' => false, 'error' => 'Member login required.']);
+            }
+            $cycleKey = mmw_action_text($body, 'cycleKey', 120, true);
+            $amount = mmw_action_number($body, 'amount');
+            $screenshot = mmw_action_image($body);
+            $updated = mmw_collection_patch('membership_requests', $memberId, static function (array $member) use ($cycleKey, $amount, $screenshot): array {
+                $log = isset($member['givingLog']) && is_array($member['givingLog']) ? $member['givingLog'] : [];
+                $filtered = [];
+                foreach ($log as $entry) {
+                    if (is_array($entry) && (string)($entry['cycleKey'] ?? '') !== $cycleKey) {
+                        $filtered[] = $entry;
+                    }
+                }
+                $filtered[] = [
+                    'cycleKey' => $cycleKey,
+                    'amount' => $amount,
+                    'currency' => (string)($member['currency'] ?? 'ETB'),
+                    'screenshot' => $screenshot,
+                    'timestamp' => gmdate('c'),
+                ];
+                $member['givingLog'] = $filtered;
+                $member['monthlyPledge'] = $amount;
+                return $member;
+            });
+            mmw_json_response(200, ['ok' => true, 'member' => $updated]);
+        }
+
+        case 'member_logout': {
+            mmw_start_session();
+            unset($_SESSION['mmw_member_id'], $_SESSION['mmw_member_last_seen']);
+            mmw_json_response(200, ['ok' => true]);
+        }
+
+        case 'children_add':
+            mmw_action_admin_add('children', $body);
+        case 'children_update':
+            mmw_action_admin_update('children', $body);
+        case 'children_delete':
+            mmw_action_admin_delete('children', $body);
+        case 'prayers_update':
+            mmw_action_admin_update('prayers', $body);
+        case 'prayers_delete':
+            mmw_action_admin_delete('prayers', $body);
+        case 'donations_add':
+            mmw_action_admin_add('donations', $body);
+        case 'donations_delete':
+            mmw_action_admin_delete('donations', $body);
+        case 'payment_proofs_update':
+            mmw_action_admin_update('payment_proofs', $body);
+        case 'payment_proofs_delete':
+            mmw_action_admin_delete('payment_proofs', $body);
+        case 'payment_proofs_mark_counted': {
+            $ids = $body['ids'] ?? null;
+            if (!is_array($ids)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A list of ids is required.']);
+            }
+            $count = 0;
+            foreach ($ids as $id) {
+                if (!is_string($id) || !mmw_store_valid_id($id)) {
+                    continue;
+                }
+                if (mmw_collection_find('payment_proofs', $id) === null) {
+                    continue;
+                }
+                mmw_collection_patch('payment_proofs', $id, static function (array $proof): array {
+                    $proof['countedInTotal'] = true;
+                    return $proof;
+                });
+                $count++;
+            }
+            mmw_json_response(200, ['ok' => true, 'count' => $count]);
+        }
+        case 'membership_requests_update':
+            mmw_action_admin_update('membership_requests', $body);
+        case 'membership_requests_delete':
+            mmw_action_admin_delete('membership_requests', $body);
+        case 'expenses_add':
+            mmw_action_admin_add('expenses', $body);
+        case 'expenses_delete':
+            mmw_action_admin_delete('expenses', $body);
+        case 'memory_gallery_add':
+            mmw_action_admin_add('memory_gallery', $body);
+        case 'memory_gallery_delete':
+            mmw_action_admin_delete('memory_gallery', $body);
+        case 'memory_gallery_toggle_pin':
+            mmw_action_admin_toggle('memory_gallery', 'pinned', $body);
+        case 'memory_gallery_toggle_billboard':
+            mmw_action_admin_toggle('memory_gallery', 'billboard', $body);
+        case 'children_gallery_add':
+            mmw_action_admin_add('children_gallery', $body);
+        case 'children_gallery_update':
+            mmw_action_admin_update('children_gallery', $body);
+        case 'children_gallery_delete':
+            mmw_action_admin_delete('children_gallery', $body);
+        case 'children_gallery_toggle_pin':
+            mmw_action_admin_toggle('children_gallery', 'pinned', $body);
+        case 'children_gallery_rename_event': {
+            $oldEvent = mmw_action_text($body, 'oldEvent', 120, true);
+            $newEvent = mmw_action_text($body, 'newEvent', 120, true);
+            $count = 0;
+            foreach (mmw_collection_all('children_gallery') as $item) {
+                if ((string)($item['event'] ?? '') !== $oldEvent) {
+                    continue;
+                }
+                $item['event'] = $newEvent;
+                mmw_collection_update('children_gallery', (string)$item['id'], $item);
+                $count++;
+            }
+            mmw_json_response(200, ['ok' => true, 'count' => $count]);
+        }
+    }
+} catch (Throwable $e) {
+    error_log('MMW action failed (' . $action . '): ' . $e->getMessage());
+    if ($e instanceof InvalidArgumentException) {
+        mmw_json_response(422, ['ok' => false, 'error' => $e->getMessage()]);
+    }
+    if ($e instanceof RuntimeException && $e->getMessage() === 'Record not found.') {
+        mmw_json_response(404, ['ok' => false, 'error' => 'Record not found.']);
+    }
+    mmw_json_response(500, ['ok' => false, 'error' => 'Unable to complete the request right now.']);
+}

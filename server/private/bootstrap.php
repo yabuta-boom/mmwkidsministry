@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/store.php';
 
 function mmw_config(): array
 {

@@ -77,7 +77,7 @@ jobs:
 
       - name: Fix permissions
         run: |
-          ssh mmw-deploy 'chmod 755 "$HOME/public_html" "$HOME/public_html/assets" "$HOME/public_html/api" "$HOME/public_html/api/admin"; find "$HOME/public_html/api" -type f -name "*.php" -exec chmod 644 {} +; chmod 644 "$HOME/public_html/index.html" "$HOME/.mmw/bootstrap.php" "$HOME/.mmw/mailer.php"; [ -f "$HOME/.mmw/config.php" ] && chmod 600 "$HOME/.mmw/config.php"; mkdir -p "$HOME/.mmw/messages"; chmod 700 "$HOME/.mmw/messages"; if [ -f "$HOME/.mmw/messages/contact-log.jsonl" ]; then chmod 600 "$HOME/.mmw/messages/contact-log.jsonl"; fi'
+          ssh mmw-deploy 'chmod 755 "$HOME/public_html" "$HOME/public_html/assets" "$HOME/public_html/api" "$HOME/public_html/api/admin"; find "$HOME/public_html/api" -type f -name "*.php" -exec chmod 644 {} +; chmod 644 "$HOME/public_html/index.html" "$HOME/.mmw/bootstrap.php" "$HOME/.mmw/mailer.php" "$HOME/.mmw/store.php" "$HOME/.mmw/schema.sql" "$HOME/.mmw/seed.json" "$HOME/.mmw/migrate.php"; [ -f "$HOME/.mmw/config.php" ] && chmod 600 "$HOME/.mmw/config.php"; mkdir -p "$HOME/.mmw/messages"; chmod 700 "$HOME/.mmw/messages"; if [ -f "$HOME/.mmw/messages/contact-log.jsonl" ]; then chmod 600 "$HOME/.mmw/messages/contact-log.jsonl"; fi'
 
       - name: Run database migrations
         run: ssh mmw-deploy 'php "$HOME/.mmw/migrate.php"'
@@ -88,4 +88,5 @@ jobs:
       - name: Smoke test
         run: |
           curl -fsS https://mmwnextgen.com/ | grep -q '/assets/index-'
+          curl -fsS https://mmwnextgen.com/api/data.php | grep -q '"ok":true'
           curl -fsS https://mmwnextgen.com/api/admin/session.php | grep -q '"authenticated":false'

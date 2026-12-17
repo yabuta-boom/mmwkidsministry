@@ -13,6 +13,7 @@ import {
   notebookWriting,
   africanChildren,
 } from './data';
+import { apiAction } from './api';
 
 export interface ChildrenMemoryPhoto {
   id: string;
@@ -24,9 +25,7 @@ export interface ChildrenMemoryPhoto {
   pinned?: boolean;
 }
 
-const STORAGE_KEY = 'mmw_children_memory_gallery_v2';
-
-const INITIAL_SEED: ChildrenMemoryPhoto[] = [
+export const INITIAL_CHILDREN_GALLERY: ChildrenMemoryPhoto[] = [
   {
     id: 'cm-1',
     title: 'Little Ones at Sunday School',
@@ -136,76 +135,85 @@ const INITIAL_SEED: ChildrenMemoryPhoto[] = [
   },
 ];
 
-let cache: ChildrenMemoryPhoto[] | null = null;
+let cache: ChildrenMemoryPhoto[] = INITIAL_CHILDREN_GALLERY.map((item) => ({ ...item }));
 const listeners = new Set<() => void>();
 
 function normalize(items: ChildrenMemoryPhoto[]): ChildrenMemoryPhoto[] {
-  return items.map((x) => ({ ...x, event: (x.event || 'General').trim() || 'General' }));
-}
-
-function load(): ChildrenMemoryPhoto[] {
-  if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    cache = raw ? normalize(JSON.parse(raw) as ChildrenMemoryPhoto[]) : INITIAL_SEED.map((x) => ({ ...x }));
-  } catch {
-    cache = INITIAL_SEED.map((x) => ({ ...x }));
-  }
-  persist();
-  return cache;
-}
-
-function persist() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
-  } catch {
-    // ignore storage write errors (e.g. private mode)
-  }
+  return items.map((item) => ({
+    ...item,
+    event: (item.event || 'General').trim() || 'General',
+  }));
 }
 
 function emit() {
   listeners.forEach((fn) => fn());
 }
 
+function settle(snapshot: ChildrenMemoryPhoto[], action: string, payload: Record<string, unknown>) {
+  void apiAction(action, payload).then((result) => {
+    if (!result.ok) {
+      cache = snapshot;
+      emit();
+      console.error(`Children gallery save failed: ${result.error || action}`);
+      return;
+    }
+    const originalId = typeof payload.id === 'string' ? payload.id : '';
+    if (result.id && originalId && result.id !== originalId) {
+      cache = cache.map((item) => (item.id === originalId ? { ...item, id: result.id as string } : item));
+      emit();
+    }
+  });
+}
+
+export function hydrateChildrenMemories(items: ChildrenMemoryPhoto[]) {
+  cache = Array.isArray(items) ? normalize(items) : [];
+  emit();
+}
+
 export function getChildrenMemories(): ChildrenMemoryPhoto[] {
-  return load();
+  return cache;
 }
 
 export function getChildrenMemoryEvents(): string[] {
-  const events = Array.from(new Set(load().map((x) => x.event).filter(Boolean)));
+  const events = Array.from(new Set(cache.map((item) => item.event).filter(Boolean)));
   return events.sort((a, b) => a.localeCompare(b));
 }
 
 export function addChildrenMemory(item: ChildrenMemoryPhoto) {
-  cache = [item, ...load()];
-  persist();
+  const snapshot = cache;
+  cache = normalize([item, ...cache]);
   emit();
+  settle(snapshot, 'children_gallery_add', { item });
 }
 
 export function updateChildrenMemory(item: ChildrenMemoryPhoto) {
-  cache = load().map((x) => (x.id === item.id ? { ...item } : x));
-  persist();
+  const snapshot = cache;
+  cache = normalize(cache.map((entry) => (entry.id === item.id ? { ...item } : entry)));
   emit();
+  settle(snapshot, 'children_gallery_update', { item });
 }
 
 export function removeChildrenMemory(id: string) {
-  cache = load().filter((x) => x.id !== id);
-  persist();
+  const snapshot = cache;
+  cache = cache.filter((item) => item.id !== id);
   emit();
+  settle(snapshot, 'children_gallery_delete', { id });
 }
 
 export function toggleChildrenMemoryPin(id: string) {
-  cache = load().map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x));
-  persist();
+  const snapshot = cache;
+  cache = cache.map((item) => (item.id === id ? { ...item, pinned: !item.pinned } : item));
   emit();
+  settle(snapshot, 'children_gallery_toggle_pin', { id });
 }
 
 export function renameChildrenMemoryEvent(oldEvent: string, newEvent: string) {
   const next = newEvent.trim();
   if (!next || next === oldEvent) return;
-  cache = load().map((x) => (x.event === oldEvent ? { ...x, event: next } : x));
-  persist();
+  const snapshot = cache;
+  cache = cache.map((item) => (item.event === oldEvent ? { ...item, event: next } : item));
   emit();
+  settle(snapshot, 'children_gallery_rename_event', { oldEvent, newEvent: next });
 }
 
 export function subscribeChildrenMemories(fn: () => void): () => void {
@@ -213,10 +221,4 @@ export function subscribeChildrenMemories(fn: () => void): () => void {
   return () => {
     listeners.delete(fn);
   };
-}
-
-export function resetChildrenMemories() {
-  cache = INITIAL_SEED.map((x) => ({ ...x }));
-  persist();
-  emit();
 }

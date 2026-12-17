@@ -34,9 +34,7 @@ interface AdminDashboardProps {
   onLogout?: () => void;
   // Global States to manage/control
   totalRaised: number;
-  onUpdateTotalRaised: (newTotal: number) => void;
   donorCount: number;
-  onUpdateDonorCount: (newCount: number) => void;
   donations: Donation[];
   onAddDonation: (donation: Donation) => void;
   onDeleteDonation: (id: string) => void;
@@ -247,9 +245,7 @@ export default function AdminDashboard({
   onClose,
   onLogout,
   totalRaised,
-  onUpdateTotalRaised,
   donorCount,
-  onUpdateDonorCount,
   donations = [],
   onAddDonation,
   onDeleteDonation,

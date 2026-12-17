@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { GoalType, Donation, PaymentProof } from '../types';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { readImageAsDataUrl } from '../imageUpload';
 import {
   Heart, School, Coins, Copy, Check, ImagePlus, CheckCircle2,
   Landmark, ShieldCheck, AlertCircle
@@ -95,9 +96,9 @@ export default function DonationCenter({
     if (!file) return;
     setFileName(file.name);
     if (proofError) setProofError(null);
-    const reader = new FileReader();
-    reader.onload = () => setScreenshot(reader.result as string);
-    reader.readAsDataURL(file);
+    void readImageAsDataUrl(file).then((dataUrl) => {
+      if (dataUrl) setScreenshot(dataUrl);
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {

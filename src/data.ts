@@ -1,10 +1,10 @@
 import { ChildProfile, CampaignGoal, PrayerPost, Donation, GoalType, MembershipRequest } from './types';
 
-import sundaySchoolLocal from './assets/images/sunday_school_ethiopia_1783599204339.jpg';
-import kidsLearningLocal from './assets/images/ethiopia_kids_learning_1783601893721.jpg';
-import kidsMealsLocal from './assets/images/ethiopia_kids_meals_1783601906446.jpg';
-import kidsChoirLocal from './assets/images/ethiopia_kids_choir_1783601918451.jpg';
-import schoolBuildingLocal from './assets/images/christian_school_building_1783599220278.jpg';
+const sundaySchoolLocal = '/images/sunday_school_ethiopia_1783599204339.jpg';
+const kidsLearningLocal = '/images/ethiopia_kids_learning_1783601893721.jpg';
+const kidsMealsLocal = '/images/ethiopia_kids_meals_1783601906446.jpg';
+const kidsChoirLocal = '/images/ethiopia_kids_choir_1783601918451.jpg';
+const schoolBuildingLocal = '/images/christian_school_building_1783599220278.jpg';
 
 // Real authentic photography of African & Ethiopian Sunday school children, learning, meals, and community
 const sundaySchoolHeroImg = sundaySchoolLocal;

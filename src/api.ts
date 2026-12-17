@@ -109,3 +109,133 @@ export async function sendContactMessage(payload: ContactPayload): Promise<{ ok:
     };
   }
 }
+
+import type { ChildProfile, Donation, Expense, MembershipRequest, PaymentProof, PrayerPost } from './types';
+import type { MemoryPhotoItem } from './memoryStore';
+import type { ChildrenMemoryPhoto } from './childrenGalleryStore';
+
+export interface PublicData {
+  children: ChildProfile[];
+  prayers: PrayerPost[];
+  memory_gallery: MemoryPhotoItem[];
+  children_gallery: ChildrenMemoryPhoto[];
+  totalRaised: number;
+  donorCount: number;
+}
+
+export interface AdminData {
+  children: ChildProfile[];
+  prayers: PrayerPost[];
+  donations: Donation[];
+  payment_proofs: PaymentProof[];
+  membership_requests: MembershipRequest[];
+  expenses: Expense[];
+  memory_gallery: MemoryPhotoItem[];
+  children_gallery: ChildrenMemoryPhoto[];
+  totalRaised: number;
+  donorCount: number;
+}
+
+export interface ActionResponse {
+  ok: boolean;
+  error?: string;
+  id?: string;
+  likes?: number;
+  count?: number;
+  deleted?: boolean;
+  value?: boolean;
+  member?: MembershipRequest;
+}
+
+export async function fetchPublicData(): Promise<{ ok: boolean; data?: PublicData; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/data.php`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    const data = await readJson(res);
+    if (!res.ok || !data || data.ok !== true) {
+      return { ok: false, error: data && typeof data.error === 'string' ? data.error : 'Unable to load site data.' };
+    }
+    return {
+      ok: true,
+      data: {
+        children: Array.isArray(data.children) ? data.children : [],
+        prayers: Array.isArray(data.prayers) ? data.prayers : [],
+        memory_gallery: Array.isArray(data.memory_gallery) ? data.memory_gallery : [],
+        children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
+        totalRaised: Number(data.totalRaised) || 0,
+        donorCount: Number(data.donorCount) || 0,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Network error while loading site data.' };
+  }
+}
+
+export async function fetchAdminData(): Promise<{ ok: boolean; data?: AdminData; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/data.php`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    const data = await readJson(res);
+    if (!res.ok || !data || data.ok !== true) {
+      return { ok: false, error: data && typeof data.error === 'string' ? data.error : 'Unable to load admin data.' };
+    }
+    return {
+      ok: true,
+      data: {
+        children: Array.isArray(data.children) ? data.children : [],
+        prayers: Array.isArray(data.prayers) ? data.prayers : [],
+        donations: Array.isArray(data.donations) ? data.donations : [],
+        payment_proofs: Array.isArray(data.payment_proofs) ? data.payment_proofs : [],
+        membership_requests: Array.isArray(data.membership_requests) ? data.membership_requests : [],
+        expenses: Array.isArray(data.expenses) ? data.expenses : [],
+        memory_gallery: Array.isArray(data.memory_gallery) ? data.memory_gallery : [],
+        children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
+        totalRaised: Number(data.totalRaised) || 0,
+        donorCount: Number(data.donorCount) || 0,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Network error while loading admin data.' };
+  }
+}
+
+export async function apiAction(action: string, payload: Record<string, unknown> = {}): Promise<ActionResponse> {
+  try {
+    const res = await fetch(`${API_BASE}/api/actions.php`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ action, ...payload }),
+    });
+    const data = await readJson(res);
+    if (res.ok && data && data.ok === true) {
+      return { ...data, ok: true };
+    }
+    return {
+      ok: false,
+      error: data && typeof data.error === 'string' ? data.error : 'Unable to save your changes right now.',
+    };
+  } catch {
+    return { ok: false, error: 'Network error. Please check your connection and try again.' };
+  }
+}
+
+export async function loginMember(email: string, phone: string): Promise<ActionResponse> {
+  return apiAction('member_login', { email, phone });
+}
+
+export async function submitMemberGiving(cycleKey: string, amount: number, screenshot: string): Promise<ActionResponse> {
+  return apiAction('member_giving', { cycleKey, amount, screenshot });
+}
+
+export async function logoutMember(): Promise<void> {
+  await apiAction('member_logout');
+}

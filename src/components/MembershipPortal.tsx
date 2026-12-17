@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { readImageAsDataUrl } from '../imageUpload';
 import { MembershipRequest } from '../types';
+import { loginMember, logoutMember, submitMemberGiving } from '../api';
 import { currentCycle, missedCycleKeys } from '../givingCycles';
 import { FlagIcon } from '../flagIcons';
 import {
@@ -16,8 +18,7 @@ interface MembershipPortalProps {
   onClose: () => void;
   onAdminLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   onSubmitRequest: (request: MembershipRequest) => void;
-  onUpdateRequest: (request: MembershipRequest) => void;
-  membershipRequests: MembershipRequest[];
+  onMemberRequestUpdated?: (request: MembershipRequest) => void;
 }
 
 const MINISTRY_ACCOUNTS = [
@@ -142,7 +143,7 @@ type Currency = 'ETB' | 'USD';
 type Frequency = 'monthly' | 'yearly' | 'three_months';
 type GivingLocation = 'ethiopia' | 'foreign';
 
-export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubmitRequest, onUpdateRequest, membershipRequests }: MembershipPortalProps) {
+export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubmitRequest, onMemberRequestUpdated }: MembershipPortalProps) {
   const { language } = useLanguage();
   const am = language === 'am';
 
@@ -244,9 +245,9 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => setScreenshot(reader.result as string);
-    reader.readAsDataURL(file);
+    void readImageAsDataUrl(file).then((dataUrl) => {
+      if (dataUrl) setScreenshot(dataUrl);
+    });
   };
 
   const handleSubmitForm = (e: React.FormEvent) => {
@@ -310,15 +311,26 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
     }
 
     const emailNorm = loginEmailInput.trim().toLowerCase();
-    const phoneNorm = normalizePhone(loginPhoneInput);
-    const match = (membershipRequests || []).find(
-      (r) => (r.email || '').trim().toLowerCase() === emailNorm && normalizePhone(r.phone) === phoneNorm
-    );
-    if (match) {
-      setLoggedInMember(match);
-      setLoginError(false);
-    } else {
+    if (!emailNorm || !loginPhoneInput.trim()) {
       setLoginError(true);
+      setLoginErrorMessage(am ? 'Please enter your account email and phone.' : 'Please enter your account email and phone.');
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const result = await loginMember(emailNorm, loginPhoneInput.trim());
+      if (result.ok && result.member) {
+        setLoggedInMember(result.member);
+        setLoginError(false);
+        setLoginErrorMessage(null);
+      } else {
+        setLoginError(true);
+        setLoginErrorMessage(result.error || (am
+          ? 'The email or phone number could not be verified.'
+          : 'Email or phone number not recognized. Use the email and phone number you registered with.'));
+      }
+    } finally {
+      setLoginLoading(false);
     }
   };
 
@@ -348,25 +360,27 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
   };
 
   // Records this cycle's gift on the member's own record. A screenshot is required.
-  const submitCycleGiving = () => {
+  const submitCycleGiving = async () => {
     const member = loggedInMember;
     if (!member) return;
     if (!giveShot) {
-      setGiveError(am ? 'እባክዎ ስክሪንሾት ያክሉ።' : 'Please attach a screenshot.');
+      setGiveError(am ? 'Please attach a screenshot.' : 'Please attach a screenshot.');
       return;
     }
     const parsed = parseFloat(giveAmount);
     if (!giveAmount.trim() || Number.isNaN(parsed) || parsed <= 0) {
-      setGiveError(am ? 'ትክክል መጠን ያስገቡ።' : 'Enter a valid amount.');
+      setGiveError(am ? 'Enter a valid amount.' : 'Enter a valid amount.');
       return;
     }
     const cycle = currentCycle(member.frequency, member.timestamp);
-    const log = [
-      ...(member.givingLog || []).filter((r) => r.cycleKey !== cycle.key),
-      { cycleKey: cycle.key, amount: parsed, currency: member.currency, screenshot: giveShot, timestamp: new Date().toISOString() }
-    ];
-    onUpdateRequest({ ...member, monthlyPledge: parsed, givingLog: log });
-    setLoggedInMember({ ...member, monthlyPledge: parsed, givingLog: log });
+    setGiveError('');
+    const result = await submitMemberGiving(cycle.key, parsed, giveShot);
+    if (!result.ok || !result.member) {
+      setGiveError(result.error || 'Unable to save your gift right now.');
+      return;
+    }
+    setLoggedInMember(result.member);
+    onMemberRequestUpdated?.(result.member);
     setGiveShot(null);
     setGiveAmount('');
     setEditingCycle(false);
@@ -599,9 +613,9 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                           onChange={(e) => {
                             const f = e.target.files?.[0];
                             if (!f) return;
-                            const reader = new FileReader();
-                            reader.onload = () => setGiveShot(reader.result as string);
-                            reader.readAsDataURL(f);
+                            void readImageAsDataUrl(f).then((dataUrl) => {
+                              if (dataUrl) setGiveShot(dataUrl);
+                            });
                           }}
                           className="hidden"
                           aria-label={am ? 'የልገሳ ስክሪንሾት' : 'Donation screenshot'}
@@ -619,6 +633,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                   <button
                     onClick={() => {
                       setLoggedInMember(null);
+                      void logoutMember();
                       setLoginEmailInput('');
                       setLoginPhoneInput('');
                       setLoginError(false);

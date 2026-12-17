@@ -20,7 +20,9 @@ import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { getAdminSession, loginAdmin, logoutAdmin } from './api';
+import { apiAction, fetchAdminData, fetchPublicData, getAdminSession, loginAdmin, logoutAdmin, type AdminData, type PublicData } from './api';
+import { hydrateMemories } from './memoryStore';
+import { hydrateChildrenMemories } from './childrenGalleryStore';
 
 function SuspenseLoader({ modal = false }: { modal?: boolean }) {
   return (
@@ -51,6 +53,7 @@ export default function App() {
   const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>(INITIAL_PAYMENT_PROOFS);
   const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>(INITIAL_MEMBERSHIP_REQUESTS);
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [adminDataLoaded, setAdminDataLoaded] = useState(false);
 
   // Membership & Admin state
   const [isMembershipOpen, setIsMembershipOpen] = useState<boolean>(false);
@@ -58,12 +61,60 @@ export default function App() {
   const [adminSessionEmail, setAdminSessionEmail] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<MemberUser | null>(null);
 
+  const applyPublicData = (data: PublicData) => {
+    setChildrenList(data.children);
+    setPrayers(data.prayers);
+    setTotalRaised(data.totalRaised);
+    setDonorCount(data.donorCount);
+    hydrateMemories(data.memory_gallery);
+    hydrateChildrenMemories(data.children_gallery);
+  };
+
+  const applyAdminData = (data: AdminData) => {
+    setChildrenList(data.children);
+    setPrayers(data.prayers);
+    setDonations(data.donations);
+    setPaymentProofs(data.payment_proofs);
+    setMembershipRequests(data.membership_requests);
+    setExpenses(data.expenses);
+    setTotalRaised(data.totalRaised);
+    setDonorCount(data.donorCount);
+    hydrateMemories(data.memory_gallery);
+    hydrateChildrenMemories(data.children_gallery);
+    setAdminDataLoaded(true);
+  };
+
+  const loadAdminData = async (): Promise<boolean> => {
+    const result = await fetchAdminData();
+    if (!result.ok || !result.data) {
+      console.error(result.error || 'Unable to load admin data.');
+      return false;
+    }
+    applyAdminData(result.data);
+    return true;
+  };
+
+  // Load public site data from MySQL.
+  useEffect(() => {
+    let mounted = true;
+    void fetchPublicData().then((result) => {
+      if (!mounted || !result.ok || !result.data) return;
+      applyPublicData(result.data);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   // Check the server-side admin session on load.
   useEffect(() => {
     let mounted = true;
     getAdminSession().then((session) => {
       if (!mounted) return;
       setAdminSessionEmail(session.authenticated ? (session.email || 'admin') : null);
+      if (session.authenticated) {
+        void loadAdminData();
+      }
     });
     return () => {
       mounted = false;
@@ -102,6 +153,7 @@ export default function App() {
       return { ok: false, error: 'Could not verify the admin session. Please try again.' };
     }
     setAdminSessionEmail(session.email || result.email || email);
+    await loadAdminData();
     setIsMembershipOpen(false);
     setIsAdminOpen(true);
     return { ok: true };
@@ -110,7 +162,14 @@ export default function App() {
   const handleAdminLogout = async () => {
     await logoutAdmin();
     setAdminSessionEmail(null);
+    setAdminDataLoaded(false);
     setIsAdminOpen(false);
+    setDonations([]);
+    setPaymentProofs([]);
+    setMembershipRequests([]);
+    setExpenses([]);
+    const publicData = await fetchPublicData();
+    if (publicData.ok && publicData.data) applyPublicData(publicData.data);
   };
 
   // Quick pre-filled states for child sponsorships / roadway buttons
@@ -119,39 +178,6 @@ export default function App() {
     goal: GoalType;
     reason: string;
   } | null>(null);
-
-  // --- LOCALSTORAGE PERSISTENCE ---
-  useEffect(() => {
-    const savedTotal = localStorage.getItem('ethiopia_sunday_total_raised');
-    const savedDonors = localStorage.getItem('ethiopia_sunday_donor_count');
-    const savedChildren = localStorage.getItem('ethiopia_sunday_children');
-    const savedPrayers = localStorage.getItem('ethiopia_sunday_prayers');
-    const savedDonations = localStorage.getItem('ethiopia_sunday_donations');
-    const savedPaymentProofs = localStorage.getItem('ethiopia_sunday_payment_proofs');
-    const savedMembershipRequests = localStorage.getItem('ethiopia_sunday_membership_requests');
-    const savedExpenses = localStorage.getItem('ethiopia_sunday_expenses');
-
-    if (savedTotal) setTotalRaised(parseFloat(savedTotal));
-    if (savedDonors) setDonorCount(parseInt(savedDonors, 10));
-    if (savedChildren) setChildrenList(JSON.parse(savedChildren));
-    if (savedPrayers) setPrayers(JSON.parse(savedPrayers));
-    if (savedDonations) setDonations(JSON.parse(savedDonations));
-    if (savedPaymentProofs) {
-      const parsed = JSON.parse(savedPaymentProofs);
-      if (Array.isArray(parsed)) {
-        const ids = new Set(parsed.map((p: PaymentProof) => p.id));
-        setPaymentProofs([...parsed, ...INITIAL_PAYMENT_PROOFS.filter((p) => !ids.has(p.id))]);
-      }
-    }
-    if (savedMembershipRequests) setMembershipRequests(JSON.parse(savedMembershipRequests));
-    if (savedExpenses) {
-      const parsed = JSON.parse(savedExpenses);
-      if (Array.isArray(parsed)) {
-        const ids = new Set(parsed.map((e: Expense) => e.id));
-        setExpenses([...parsed, ...INITIAL_EXPENSES.filter((e) => !ids.has(e.id))]);
-      }
-    }
-  }, []);
 
   // Totals are derived ONLY from approved (verified) screenshots minus recorded
   // expenses. There are no manually-edited counters anywhere in the app.
@@ -162,175 +188,240 @@ export default function App() {
   const computedDonorCount = approvedProofs.length;
 
   useEffect(() => {
+    if (!adminDataLoaded) return;
     setTotalRaised(computedTotalRaised);
     setDonorCount(computedDonorCount);
-  }, [computedTotalRaised, computedDonorCount]);
-
-  const saveToStorage = (
-    newTotal: number,
-    newDonors: number,
-    newChildren: ChildProfile[],
-    newPrayers: PrayerPost[],
-    newDonations: Donation[]
-  ) => {
-    localStorage.setItem('ethiopia_sunday_total_raised', newTotal.toString());
-    localStorage.setItem('ethiopia_sunday_donor_count', newDonors.toString());
-    localStorage.setItem('ethiopia_sunday_children', JSON.stringify(newChildren));
-    localStorage.setItem('ethiopia_sunday_prayers', JSON.stringify(newPrayers));
-    localStorage.setItem('ethiopia_sunday_donations', JSON.stringify(newDonations));
-  };
+  }, [adminDataLoaded, computedTotalRaised, computedDonorCount]);
 
   // --- ACTIONS & HANDLERS ---
   const handleAddDonation = (newDonation: Donation) => {
-    // NOTE: counters are manual now — donating does NOT change the total automatically
-    const updatedDonations = [newDonation, ...donations];
-    setDonations(updatedDonations);
+    setDonations((prev) => [newDonation, ...prev]);
 
     if (currentUser) {
-      const updatedUser: MemberUser = {
+      setCurrentUser({
         ...currentUser,
         totalContributed: currentUser.totalContributed + newDonation.amount
-      };
-      setCurrentUser(updatedUser);
-      localStorage.setItem('ethiopia_sunday_member_user', JSON.stringify(updatedUser));
+      });
     }
 
-    saveToStorage(totalRaised, donorCount, childrenList, prayers, updatedDonations);
+    void apiAction('donations_add', { item: newDonation }).then((result) => {
+      if (!result.ok) {
+        setDonations((prev) => prev.filter((d) => d.id !== newDonation.id));
+        console.error(result.error || 'Unable to save donation.');
+      } else if (result.id && result.id !== newDonation.id) {
+        setDonations((prev) => prev.map((d) => (d.id === newDonation.id ? { ...d, id: result.id as string } : d)));
+      }
+    });
   };
 
   // --- PAYMENT PROOF (MANUAL BANK TRANSFER) HANDLERS ---
   const handleAddPaymentProof = (proof: PaymentProof) => {
-    const updated = [proof, ...paymentProofs];
-    setPaymentProofs(updated);
-    localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+    setPaymentProofs((prev) => [proof, ...prev]);
+    void apiAction('payment_proof_add', { item: proof }).then((result) => {
+      if (!result.ok) {
+        setPaymentProofs((prev) => prev.filter((p) => p.id !== proof.id));
+        console.error(result.error || 'Unable to save payment proof.');
+      } else if (result.id && result.id !== proof.id) {
+        setPaymentProofs((prev) => prev.map((p) => (p.id === proof.id ? { ...p, id: result.id as string } : p)));
+      }
+    });
   };
 
   const handleUpdatePaymentProof = (updatedProof: PaymentProof) => {
-    const updated = paymentProofs.map((p) => (p.id === updatedProof.id ? updatedProof : p));
-    setPaymentProofs(updated);
-    localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+    const previous = paymentProofs;
+    setPaymentProofs((prev) => prev.map((p) => (p.id === updatedProof.id ? updatedProof : p)));
+    void apiAction('payment_proofs_update', { item: updatedProof }).then((result) => {
+      if (!result.ok) {
+        setPaymentProofs(previous);
+        console.error(result.error || 'Unable to update payment proof.');
+      }
+    });
   };
 
   const handleDeletePaymentProof = (id: string) => {
-    const updated = paymentProofs.filter((p) => p.id !== id);
-    setPaymentProofs(updated);
-    localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+    const previous = paymentProofs;
+    setPaymentProofs((prev) => prev.filter((p) => p.id !== id));
+    void apiAction('payment_proofs_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setPaymentProofs(previous);
+        console.error(result.error || 'Unable to delete payment proof.');
+      }
+    });
   };
 
   // Marks verified screenshots as already credited to Total Raised so the
   // admin's "+" can never add the same screenshot twice.
   const handleMarkProofsCounted = (ids: string[]) => {
+    const previous = paymentProofs;
     const idSet = new Set(ids);
-    const updated = paymentProofs.map((p) => (idSet.has(p.id) ? { ...p, countedInTotal: true } : p));
-    setPaymentProofs(updated);
-    localStorage.setItem('ethiopia_sunday_payment_proofs', JSON.stringify(updated));
+    setPaymentProofs((prev) => prev.map((p) => (idSet.has(p.id) ? { ...p, countedInTotal: true } : p)));
+    void apiAction('payment_proofs_mark_counted', { ids }).then((result) => {
+      if (!result.ok) {
+        setPaymentProofs(previous);
+        console.error(result.error || 'Unable to update counted proofs.');
+      }
+    });
   };
 
   // --- EXPENSE HANDLERS ---
-  const saveExpenses = (updated: Expense[]) => {
-    setExpenses(updated);
-    localStorage.setItem('ethiopia_sunday_expenses', JSON.stringify(updated));
-  };
-
   const handleAddExpense = (expense: Expense) => {
-    saveExpenses([expense, ...expenses]);
-    const newTotal = totalRaised - expense.amount;
-    setTotalRaised(newTotal);
-    saveToStorage(newTotal, donorCount, childrenList, prayers, donations);
+    setExpenses((prev) => [expense, ...prev]);
+    void apiAction('expenses_add', { item: expense }).then((result) => {
+      if (!result.ok) {
+        setExpenses((prev) => prev.filter((e) => e.id !== expense.id));
+        console.error(result.error || 'Unable to save expense.');
+      } else if (result.id && result.id !== expense.id) {
+        setExpenses((prev) => prev.map((e) => (e.id === expense.id ? { ...e, id: result.id as string } : e)));
+      }
+    });
   };
 
   const handleDeleteExpense = (id: string) => {
-    const expense = expenses.find((e) => e.id === id);
-    if (!expense) return;
-    saveExpenses(expenses.filter((e) => e.id !== id));
-    const newTotal = totalRaised + expense.amount;
-    setTotalRaised(newTotal);
-    saveToStorage(newTotal, donorCount, childrenList, prayers, donations);
+    const previous = expenses;
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    void apiAction('expenses_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setExpenses(previous);
+        console.error(result.error || 'Unable to delete expense.');
+      }
+    });
   };
 
   // --- MEMBERSHIP REQUEST HANDLERS ---
-  const saveMembershipRequests = (updated: MembershipRequest[]) => {
-    setMembershipRequests(updated);
-    localStorage.setItem('ethiopia_sunday_membership_requests', JSON.stringify(updated));
-  };
-
   const handleAddMembershipRequest = (request: MembershipRequest) => {
-    saveMembershipRequests([request, ...membershipRequests]);
+    setMembershipRequests((prev) => [request, ...prev]);
+    void apiAction('membership_request_add', { item: request }).then((result) => {
+      if (!result.ok) {
+        setMembershipRequests((prev) => prev.filter((r) => r.id !== request.id));
+        console.error(result.error || 'Unable to submit membership request.');
+      } else if (result.id && result.id !== request.id) {
+        setMembershipRequests((prev) => prev.map((r) => (r.id === request.id ? { ...r, id: result.id as string } : r)));
+      }
+    });
   };
 
   const handleUpdateMembershipRequest = (updatedRequest: MembershipRequest) => {
-    saveMembershipRequests(membershipRequests.map((r) => (r.id === updatedRequest.id ? updatedRequest : r)));
+    const previous = membershipRequests;
+    setMembershipRequests((prev) => prev.map((r) => (r.id === updatedRequest.id ? updatedRequest : r)));
+    void apiAction('membership_requests_update', { item: updatedRequest }).then((result) => {
+      if (!result.ok) {
+        setMembershipRequests(previous);
+        console.error(result.error || 'Unable to update membership request.');
+      }
+    });
+  };
+
+  const handleMemberRequestUpdated = (updatedRequest: MembershipRequest) => {
+    setMembershipRequests((prev) => {
+      if (prev.some((r) => r.id === updatedRequest.id)) {
+        return prev.map((r) => (r.id === updatedRequest.id ? updatedRequest : r));
+      }
+      return [updatedRequest, ...prev];
+    });
   };
 
   const handleDeleteMembershipRequest = (id: string) => {
-    saveMembershipRequests(membershipRequests.filter((r) => r.id !== id));
+    const previous = membershipRequests;
+    setMembershipRequests((prev) => prev.filter((r) => r.id !== id));
+    void apiAction('membership_requests_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setMembershipRequests(previous);
+        console.error(result.error || 'Unable to delete membership request.');
+      }
+    });
   };
 
   // --- ADMIN CONTROL HANDLERS ---
   const handleDeleteDonation = (id: string) => {
-    // NOTE: counters are manual now — deleting a donation does NOT change the total automatically
-    const updated = donations.filter(d => d.id !== id);
-    setDonations(updated);
-    saveToStorage(totalRaised, donorCount, childrenList, prayers, updated);
+    const previous = donations;
+    setDonations((prev) => prev.filter((d) => d.id !== id));
+    void apiAction('donations_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setDonations(previous);
+        console.error(result.error || 'Unable to delete donation.');
+      }
+    });
   };
 
   const handleUpdatePrayer = (updatedPrayer: PrayerPost) => {
-    const updated = prayers.map((p) => (p.id === updatedPrayer.id ? updatedPrayer : p));
-    setPrayers(updated);
-    saveToStorage(totalRaised, donorCount, childrenList, updated, donations);
+    const previous = prayers;
+    setPrayers((prev) => prev.map((p) => (p.id === updatedPrayer.id ? updatedPrayer : p)));
+    void apiAction('prayers_update', { item: updatedPrayer }).then((result) => {
+      if (!result.ok) {
+        setPrayers(previous);
+        console.error(result.error || 'Unable to update prayer.');
+      }
+    });
   };
 
   const handleDeletePrayer = (id: string) => {
-    const updated = prayers.filter(p => p.id !== id);
-    setPrayers(updated);
-    saveToStorage(totalRaised, donorCount, childrenList, updated, donations);
+    const previous = prayers;
+    setPrayers((prev) => prev.filter((p) => p.id !== id));
+    void apiAction('prayers_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setPrayers(previous);
+        console.error(result.error || 'Unable to delete prayer.');
+      }
+    });
   };
 
   const handleAddChild = (newChild: ChildProfile) => {
-    const updated = [newChild, ...childrenList];
-    setChildrenList(updated);
-    saveToStorage(totalRaised, donorCount, updated, prayers, donations);
+    setChildrenList((prev) => [newChild, ...prev]);
+    void apiAction('children_add', { item: newChild }).then((result) => {
+      if (!result.ok) {
+        setChildrenList((prev) => prev.filter((c) => c.id !== newChild.id));
+        console.error(result.error || 'Unable to add child.');
+      } else if (result.id && result.id !== newChild.id) {
+        setChildrenList((prev) => prev.map((c) => (c.id === newChild.id ? { ...c, id: result.id as string } : c)));
+      }
+    });
   };
 
   const handleUpdateChild = (updatedChild: ChildProfile) => {
-    const updated = childrenList.map(c => c.id === updatedChild.id ? updatedChild : c);
-    setChildrenList(updated);
-    saveToStorage(totalRaised, donorCount, updated, prayers, donations);
+    const previous = childrenList;
+    setChildrenList((prev) => prev.map((c) => (c.id === updatedChild.id ? updatedChild : c)));
+    void apiAction('children_update', { item: updatedChild }).then((result) => {
+      if (!result.ok) {
+        setChildrenList(previous);
+        console.error(result.error || 'Unable to update child.');
+      }
+    });
   };
 
   const handleDeleteChild = (id: string) => {
-    const updated = childrenList.filter(c => c.id !== id);
-    setChildrenList(updated);
-    saveToStorage(totalRaised, donorCount, updated, prayers, donations);
-  };
-
-  const handleUpdateTotalRaised = (newTotal: number) => {
-    setTotalRaised(newTotal);
-    saveToStorage(newTotal, donorCount, childrenList, prayers, donations);
-  };
-
-  const handleUpdateDonorCount = (newCount: number) => {
-    setDonorCount(newCount);
-    saveToStorage(totalRaised, newCount, childrenList, prayers, donations);
+    const previous = childrenList;
+    setChildrenList((prev) => prev.filter((c) => c.id !== id));
+    void apiAction('children_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setChildrenList(previous);
+        console.error(result.error || 'Unable to delete child.');
+      }
+    });
   };
 
   const handleAddPrayer = (newPrayer: PrayerPost) => {
-    const updatedPrayers = [newPrayer, ...prayers];
-    setPrayers(updatedPrayers);
-    saveToStorage(totalRaised, donorCount, childrenList, updatedPrayers, donations);
+    setPrayers((prev) => [newPrayer, ...prev]);
+    void apiAction('prayer_add', { item: newPrayer }).then((result) => {
+      if (!result.ok) {
+        setPrayers((prev) => prev.filter((p) => p.id !== newPrayer.id));
+        console.error(result.error || 'Unable to save prayer.');
+      } else if (result.id && result.id !== newPrayer.id) {
+        setPrayers((prev) => prev.map((p) => (p.id === newPrayer.id ? { ...p, id: result.id as string } : p)));
+      }
+    });
   };
 
   const handleLikePrayer = (prayerId: string) => {
-    const updatedPrayers = prayers.map((p) => {
-      if (p.id === prayerId) {
-        return { ...p, likes: p.likes + 1 };
+    setPrayers((prev) => prev.map((p) => (p.id === prayerId ? { ...p, likes: p.likes + 1 } : p)));
+    void apiAction('prayer_like', { id: prayerId }).then((result) => {
+      if (result.ok && typeof result.likes === 'number') {
+        setPrayers((prev) => prev.map((p) => (p.id === prayerId ? { ...p, likes: result.likes as number } : p)));
+      } else if (!result.ok) {
+        setPrayers((prev) => prev.map((p) => (p.id === prayerId ? { ...p, likes: Math.max(0, p.likes - 1) } : p)));
+        console.error(result.error || 'Unable to like prayer.');
       }
-      return p;
     });
-    setPrayers(updatedPrayers);
-    saveToStorage(totalRaised, donorCount, childrenList, updatedPrayers, donations);
   };
-
   const handleInitiateDirectDonation = (amount: number, goal: GoalType, reason: string) => {
     setPreFilledDonation({ amount, goal, reason });
     // Scroll smoothly to donation center widget
@@ -485,8 +576,7 @@ export default function App() {
           onClose={() => setIsMembershipOpen(false)}
           onAdminLogin={handleAdminLogin}
           onSubmitRequest={handleAddMembershipRequest}
-          onUpdateRequest={handleUpdateMembershipRequest}
-          membershipRequests={membershipRequests}
+          onMemberRequestUpdated={handleMemberRequestUpdated}
         />
       </Suspense>
 
@@ -501,9 +591,7 @@ export default function App() {
           onClose={() => setIsAdminOpen(false)}
           onLogout={handleAdminLogout}
           totalRaised={totalRaised}
-          onUpdateTotalRaised={handleUpdateTotalRaised}
           donorCount={donorCount}
-          onUpdateDonorCount={handleUpdateDonorCount}
           donations={donations}
           onAddDonation={handleAddDonation}
           onDeleteDonation={handleDeleteDonation}
