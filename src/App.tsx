@@ -17,7 +17,7 @@ const ContactPage = lazy(() => import('./components/ContactPage'));
 
 import { INITIAL_CHILDREN, INITIAL_PRAYERS, INITIAL_DONATIONS, INITIAL_MEMBERSHIP_REQUESTS } from './data';
 import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
-import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, ContactMessage, MemberActivity, SentMessage } from './types';
+import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, FinanceIncomeEntry, ContactMessage, MemberActivity, SentMessage } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { apiAction, deleteAdminMessage, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
@@ -53,15 +53,18 @@ export default function App() {
   const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>(INITIAL_PAYMENT_PROOFS);
   const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>(INITIAL_MEMBERSHIP_REQUESTS);
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [financeIncome, setFinanceIncome] = useState<FinanceIncomeEntry[]>([]);
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
   const [memberActivity, setMemberActivity] = useState<MemberActivity[]>([]);
   const [sentMessages, setSentMessages] = useState<SentMessage[]>([]);
   const [adminDataLoaded, setAdminDataLoaded] = useState(false);
+  const [adminChildrenCount, setAdminChildrenCount] = useState<number | null>(null);
 
   // Membership & Admin state
   const [isMembershipOpen, setIsMembershipOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
   const [adminSessionEmail, setAdminSessionEmail] = useState<string | null>(null);
+  const [adminSessionRole, setAdminSessionRole] = useState<'admin' | 'staff' | null>(null);
   const [currentUser, setCurrentUser] = useState<MemberUser | null>(null);
 
   const applyPublicData = (data: PublicData) => {
@@ -74,19 +77,24 @@ export default function App() {
   };
 
   const applyAdminData = (data: AdminData) => {
-    setChildrenList(data.children);
+    setAdminSessionRole(data.role);
+    setAdminChildrenCount(data.childrenCount);
+    if (data.role !== 'staff') {
+      setChildrenList(data.children);
+      hydrateMemories(data.memory_gallery);
+      hydrateChildrenMemories(data.children_gallery);
+    }
     setPrayers(data.prayers);
     setDonations(data.donations);
     setPaymentProofs(data.payment_proofs);
     setMembershipRequests(data.membership_requests);
     setExpenses(data.expenses);
+    setFinanceIncome(data.finance_income || []);
     setContactMessages(data.contact_messages || []);
     setMemberActivity(data.member_activity || []);
     setSentMessages(data.sent_messages || []);
     setTotalRaised(data.totalRaised);
     setDonorCount(data.donorCount);
-    hydrateMemories(data.memory_gallery);
-    hydrateChildrenMemories(data.children_gallery);
     setAdminDataLoaded(true);
   };
 
@@ -118,6 +126,7 @@ export default function App() {
     getAdminSession().then((session) => {
       if (!mounted) return;
       setAdminSessionEmail(session.authenticated ? (session.email || 'admin') : null);
+      setAdminSessionRole(session.authenticated ? (session.role || 'admin') : null);
       if (session.authenticated) {
         void loadAdminData();
       }
@@ -135,6 +144,7 @@ export default function App() {
       const session = await getAdminSession();
       if (active && !session.authenticated) {
         setAdminSessionEmail(null);
+        setAdminSessionRole(null);
         setIsAdminOpen(false);
       }
     };
@@ -155,6 +165,7 @@ export default function App() {
       return { ok: false, error: 'Could not verify the admin session. Please try again.' };
     }
     setAdminSessionEmail(session.email || 'admin');
+    setAdminSessionRole(session.role || 'admin');
     await loadAdminData();
     setIsMembershipOpen(false);
     setIsAdminOpen(true);
@@ -164,12 +175,15 @@ export default function App() {
   const handleAdminLogout = async () => {
     await logoutAdmin();
     setAdminSessionEmail(null);
+    setAdminSessionRole(null);
     setAdminDataLoaded(false);
+    setAdminChildrenCount(null);
     setIsAdminOpen(false);
     setDonations([]);
     setPaymentProofs([]);
     setMembershipRequests([]);
     setExpenses([]);
+    setFinanceIncome([]);
     setContactMessages([]);
     setMemberActivity([]);
     setSentMessages([]);
@@ -288,6 +302,41 @@ export default function App() {
       if (!result.ok) {
         setExpenses(previous);
         console.error(result.error || 'Unable to delete expense.');
+      }
+    });
+  };
+
+  // --- MANUAL FINANCE INCOME HANDLERS ---
+  const handleAddFinanceIncome = (entry: FinanceIncomeEntry) => {
+    setFinanceIncome((prev) => [entry, ...prev]);
+    void apiAction('finance_income_add', { item: entry }).then((result) => {
+      if (!result.ok) {
+        setFinanceIncome((prev) => prev.filter((item) => item.id !== entry.id));
+        console.error(result.error || 'Unable to save manual income.');
+      } else if (result.id && result.id !== entry.id) {
+        setFinanceIncome((prev) => prev.map((item) => (item.id === entry.id ? { ...item, id: result.id as string } : item)));
+      }
+    });
+  };
+
+  const handleUpdateFinanceIncome = (updated: FinanceIncomeEntry) => {
+    const previous = financeIncome;
+    setFinanceIncome((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    void apiAction('finance_income_update', { item: updated }).then((result) => {
+      if (!result.ok) {
+        setFinanceIncome(previous);
+        console.error(result.error || 'Unable to update manual income.');
+      }
+    });
+  };
+
+  const handleDeleteFinanceIncome = (id: string) => {
+    const previous = financeIncome;
+    setFinanceIncome((prev) => prev.filter((item) => item.id !== id));
+    void apiAction('finance_income_delete', { id }).then((result) => {
+      if (!result.ok) {
+        setFinanceIncome(previous);
+        console.error(result.error || 'Unable to delete manual income.');
       }
     });
   };
@@ -630,8 +679,10 @@ export default function App() {
           isOpen={isAdminOpen}
           onClose={() => setIsAdminOpen(false)}
           onLogout={handleAdminLogout}
+          role={adminSessionRole || 'admin'}
           totalRaised={totalRaised}
           donorCount={donorCount}
+          childrenCount={adminChildrenCount ?? childrenList.length}
           donations={donations}
           onAddDonation={handleAddDonation}
           onDeleteDonation={handleDeleteDonation}
@@ -646,6 +697,10 @@ export default function App() {
           expenses={expenses}
           onAddExpense={handleAddExpense}
           onDeleteExpense={handleDeleteExpense}
+          financeIncome={financeIncome}
+          onAddFinanceIncome={handleAddFinanceIncome}
+          onUpdateFinanceIncome={handleUpdateFinanceIncome}
+          onDeleteFinanceIncome={handleDeleteFinanceIncome}
           membershipRequests={membershipRequests}
           onUpdateMembershipRequest={handleUpdateMembershipRequest}
           onDeleteMembershipRequest={handleDeleteMembershipRequest}

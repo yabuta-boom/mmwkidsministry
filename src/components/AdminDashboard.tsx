@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense, ContactMessage, MemberActivity, SentMessage } from '../types';
+import { Donation, ChildProfile, PaymentProof, MembershipRequest, GoalType, PrayerPost, Expense, FinanceIncomeEntry, ContactMessage, MemberActivity, SentMessage } from '../types';
 import type { SendAdminMessagePayload } from '../api';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { CLASS_GROUPS, classGroupOf } from '../ageGroups';
-import { MemoryPhotoItem, getMemories, addMemory, removeMemory, subscribe, togglePin, toggleBillboard } from '../memoryStore';
+import { MemoryPhotoItem, getMemories, addMemory, removeMemory, subscribe, togglePin } from '../memoryStore';
 import {
   ChildrenMemoryPhoto,
   getChildrenMemories,
+  getChildrenMemoryImages,
   getChildrenMemoryEvents,
-  addChildrenMemory,
-  updateChildrenMemory,
+  saveChildrenMemoryBatch,
   removeChildrenMemory,
   subscribeChildrenMemories,
   toggleChildrenMemoryPin,
@@ -25,10 +25,10 @@ import {
   Camera, Globe, Home,
   Baby, ScrollText, PhoneCall, Music2, Armchair,
   Utensils, Stethoscope, Church, Shield, Image as ImageIcon, Eye, Video,
-  Download, MapPin, X, Pin, PinOff, Tv, Crop as CropIcon, Info, Navigation, Flame,
+  Download, MapPin, X, Pin, PinOff, Crop as CropIcon, Info, Navigation, Flame,
   Wallet, ReceiptText, MinusCircle,
   Inbox, Mail, RefreshCw, Send, Reply, Bell, Clock, Paperclip,
-  CalendarDays, TrendingUp
+  CalendarDays, TrendingUp, GripVertical, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import {
   ETHIOPIAN_MONTHS,
@@ -41,21 +41,23 @@ import {
   getEthiopianMonthInfo,
   jdnToEthiopian,
 } from '../ethiopianCalendar';
-import { ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, 
-christianSchoolImg, CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
+import { CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
 import { readImageAsDataUrl, readVideoAsDataUrl, captureVideoPoster } from '../imageUpload';
 
 interface ChildMemoryImageDraft {
   id: string;
   image: string;
+  existing?: boolean;
 }
 interface AdminDashboardProps {
   isOpen: boolean;
   onClose: () => void;
   onLogout?: () => void;
+  role?: 'admin' | 'staff';
   // Global States to manage/control
   totalRaised: number;
   donorCount: number;
+  childrenCount?: number;
   donations: Donation[];
   onAddDonation: (donation: Donation) => void;
   onDeleteDonation: (id: string) => void;
@@ -73,6 +75,10 @@ interface AdminDashboardProps {
   expenses?: Expense[];
   onAddExpense?: (expense: Expense) => void;
   onDeleteExpense?: (id: string) => void;
+  financeIncome?: FinanceIncomeEntry[];
+  onAddFinanceIncome?: (entry: FinanceIncomeEntry) => void;
+  onUpdateFinanceIncome?: (entry: FinanceIncomeEntry) => void;
+  onDeleteFinanceIncome?: (id: string) => void;
   // Membership requests (Become a Member form)
   membershipRequests?: MembershipRequest[];
   onUpdateMembershipRequest?: (request: MembershipRequest) => void;
@@ -297,8 +303,10 @@ export default function AdminDashboard({
   isOpen,
   onClose,
   onLogout,
+  role = 'admin',
   totalRaised,
   donorCount,
+  childrenCount,
   donations = [],
   onAddDonation,
   onDeleteDonation,
@@ -313,6 +321,10 @@ export default function AdminDashboard({
   expenses = [],
   onAddExpense,
   onDeleteExpense,
+  financeIncome = [],
+  onAddFinanceIncome,
+  onUpdateFinanceIncome,
+  onDeleteFinanceIncome,
   membershipRequests = [],
   onUpdateMembershipRequest,
   onDeleteMembershipRequest,
@@ -330,9 +342,15 @@ export default function AdminDashboard({
   const { language } = useLanguage();
   const am = language === 'am';
 
+  const isStaff = role === 'staff';
   // Active Tab
   type TabType = 'overview' | 'finance' | 'donations' | 'expenses' | 'children' | 'memories' | 'members' | 'inbox' | 'settings';
   const [activeTab, setActiveTab] = useState<TabType>('overview');
+  useEffect(() => {
+    if (isStaff && !['overview', 'donations', 'members'].includes(activeTab)) {
+      setActiveTab('overview');
+    }
+  }, [isStaff, activeTab]);
   const [financeYear, setFinanceYear] = useState<number>(() => {
     const today = dateToEthiopian(new Date());
     return today ? today.year : new Date().getFullYear();
@@ -356,6 +374,11 @@ export default function AdminDashboard({
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expenseCategory, setExpenseCategory] = useState('Program');
   const [expenseNote, setExpenseNote] = useState('');
+  const [editingFinanceMonthKey, setEditingFinanceMonthKey] = useState<string | null>(null);
+  const [editingManualIncomeId, setEditingManualIncomeId] = useState<string | null>(null);
+  const [manualIncomeTitle, setManualIncomeTitle] = useState('');
+  const [manualIncomeAmount, setManualIncomeAmount] = useState('');
+  const [manualIncomeNote, setManualIncomeNote] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [detailViewer, setDetailViewer] = useState<DetailViewerData | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -441,6 +464,7 @@ export default function AdminDashboard({
   const [childMemImageUploading, setChildMemImageUploading] = useState(false);
   const [newChildMemVideo, setNewChildMemVideo] = useState('');
   const [childMemorySearch, setChildMemorySearch] = useState('');
+  const [draggingChildMemoryDraftId, setDraggingChildMemoryDraftId] = useState<string | null>(null);
 
   // Search terms
   const [donationSearch, setDonationSearch] = useState('');
@@ -474,8 +498,8 @@ export default function AdminDashboard({
 
   const totalExpenses = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
 
-  /* Ethiopian-calendar monthly totals. Income counts verified screenshots only,
-     matching the public Total Raised rule. Expenses count every recorded expense. */
+  /* Ethiopian-calendar monthly totals. Income combines verified screenshots
+     and manual income entries. Expenses count every recorded expense. */
   const todayJdn = dateToJdn(new Date());
   const todayEth = todayJdn !== null ? jdnToEthiopian(todayJdn) : null;
   const currentEthYear = todayEth?.year ?? financeYear;
@@ -489,11 +513,20 @@ export default function AdminDashboard({
   const verifiedProofs = paymentProofs.filter((p) => p.status === 'verified' && !!p.screenshot);
   const approvedProofTotal = verifiedProofs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
-  const monthlyIncome: Record<string, number> = {};
+  const monthlyProofIncome: Record<string, number> = {};
   verifiedProofs.forEach((proof) => {
     const key = ethiopianMonthKey(proof.timestamp);
     if (!key) return;
-    monthlyIncome[key] = (monthlyIncome[key] || 0) + (Number(proof.amount) || 0);
+    monthlyProofIncome[key] = (monthlyProofIncome[key] || 0) + (Number(proof.amount) || 0);
+  });
+  const monthlyManualIncome: Record<string, number> = {};
+  financeIncome.forEach((entry) => {
+    if (!entry.monthKey) return;
+    monthlyManualIncome[entry.monthKey] = (monthlyManualIncome[entry.monthKey] || 0) + (Number(entry.amount) || 0);
+  });
+  const monthlyIncome: Record<string, number> = {};
+  Array.from(new Set([...Object.keys(monthlyProofIncome), ...Object.keys(monthlyManualIncome)])).forEach((key) => {
+    monthlyIncome[key] = (monthlyProofIncome[key] || 0) + (monthlyManualIncome[key] || 0);
   });
   const monthlyExpense: Record<string, number> = {};
   expenses.forEach((expense) => {
@@ -503,6 +536,8 @@ export default function AdminDashboard({
   });
 
   const currentMonthIncome = monthlyIncome[currentMonthKey] || 0;
+  const currentMonthProofIncome = monthlyProofIncome[currentMonthKey] || 0;
+  const currentMonthManualIncome = monthlyManualIncome[currentMonthKey] || 0;
   const currentMonthExpenses = monthlyExpense[currentMonthKey] || 0;
   const currentMonthBalance = currentMonthIncome - currentMonthExpenses;
   const currentMonthProofs = verifiedProofs.filter((p) => ethiopianMonthKey(p.timestamp) === currentMonthKey);
@@ -525,6 +560,8 @@ export default function AdminDashboard({
     const month = idx + 1;
     const info = getEthiopianMonthInfo(financeYear, month);
     const income = monthlyIncome[info.key] || 0;
+    const manualIncome = monthlyManualIncome[info.key] || 0;
+    const manualCount = financeIncome.filter((entry) => entry.monthKey === info.key).length;
     const expense = monthlyExpense[info.key] || 0;
     let status: 'closed' | 'current' | 'upcoming' = 'upcoming';
     if (financeYear < currentEthYear) status = 'closed';
@@ -537,6 +574,8 @@ export default function AdminDashboard({
       monthName: monthNames.en,
       monthNameAm: monthNames.am,
       income,
+      manualIncome,
+      manualCount,
       expense,
       balance: income - expense,
       status,
@@ -550,8 +589,83 @@ export default function AdminDashboard({
     currentEthYear,
     financeYear,
     ...Object.keys(monthlyIncome).map((k) => Number(k.split('-')[0])),
+    ...Object.keys(monthlyManualIncome).map((k) => Number(k.split('-')[0])),
     ...Object.keys(monthlyExpense).map((k) => Number(k.split('-')[0])),
   ])).filter((year) => Number.isFinite(year) && year > 0).sort((a, b) => b - a);
+
+  const manualIncomeMonthParts = editingFinanceMonthKey
+    ? editingFinanceMonthKey.split('-').map((part) => Number(part))
+    : null;
+  const manualIncomeMonthInfo = manualIncomeMonthParts && manualIncomeMonthParts.length === 2
+    ? getEthiopianMonthInfo(manualIncomeMonthParts[0], manualIncomeMonthParts[1])
+    : null;
+  const editingMonthManualIncome = editingFinanceMonthKey
+    ? financeIncome.filter((entry) => entry.monthKey === editingFinanceMonthKey)
+    : [];
+
+  const resetManualIncomeForm = () => {
+    setEditingManualIncomeId(null);
+    setManualIncomeTitle('');
+    setManualIncomeAmount('');
+    setManualIncomeNote('');
+  };
+
+  const openManualIncomeEditor = (monthKey: string) => {
+    setEditingFinanceMonthKey(monthKey);
+    resetManualIncomeForm();
+  };
+
+  const handleManualIncomeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFinanceMonthKey) return;
+    const title = manualIncomeTitle.trim();
+    const amount = parseFloat(manualIncomeAmount);
+    if (!title) {
+      showFeedback('Please enter an income source or title.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showFeedback('Please enter a valid income amount.');
+      return;
+    }
+    const note = manualIncomeNote.trim() || undefined;
+    if (editingManualIncomeId) {
+      const existing = financeIncome.find((entry) => entry.id === editingManualIncomeId);
+      if (existing) {
+        onUpdateFinanceIncome?.({
+          ...existing,
+          title,
+          amount,
+          note,
+        });
+        showFeedback(`Manual income updated: ${title}.`);
+      }
+    } else {
+      onAddFinanceIncome?.({
+        id: `income-${Date.now()}`,
+        monthKey: editingFinanceMonthKey,
+        title,
+        amount,
+        note,
+      });
+      showFeedback(`Manual income added: ${title}.`);
+    }
+    resetManualIncomeForm();
+  };
+
+  const startEditManualIncome = (entry: FinanceIncomeEntry) => {
+    setEditingManualIncomeId(entry.id);
+    setManualIncomeTitle(entry.title);
+    setManualIncomeAmount(String(entry.amount));
+    setManualIncomeNote(entry.note || '');
+  };
+
+  const handleDeleteManualIncomeEntry = (entry: FinanceIncomeEntry) => {
+    if (!window.confirm(`Delete manual income "${entry.title}" ($${Number(entry.amount).toLocaleString()})?`)) return;
+    onDeleteFinanceIncome?.(entry.id);
+    if (editingManualIncomeId === entry.id) resetManualIncomeForm();
+    showFeedback(`Manual income deleted: ${entry.title}.`);
+  };
 
   const handleAddExpenseSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1140,6 +1254,7 @@ export default function AdminDashboard({
     setNewChildMemImages([]);
     setChildMemImageUploading(false);
     setNewChildMemVideo('');
+    setDraggingChildMemoryDraftId(null);
     closeMemCrop();
   };
 
@@ -1150,7 +1265,13 @@ export default function AdminDashboard({
     setNewChildMemEvent(m.event);
     setNewChildMemDate(m.date);
     setNewChildMemDesc(m.description);
-    setNewChildMemImages([{ id: `edit-${m.id}`, image: m.image }]);
+    setNewChildMemImages(
+      getChildrenMemoryImages(m).map((image, index) => ({
+        id: `edit-${m.id}-${index}`,
+        image,
+        existing: true,
+      }))
+    );
     setNewChildMemVideo(m.video || '');
     setIsAddingChildMemory(true);
   };
@@ -1163,91 +1284,52 @@ export default function AdminDashboard({
       return;
     }
     const video = newChildMemVideo.trim() || undefined;
-    const images = newChildMemImages.map((item) => item.image).filter(Boolean);
     const event = newChildMemEvent.trim() || 'General';
     const date = newChildMemDate.trim() || 'Current Term';
     const description = newChildMemDesc.trim() || 'Sunday school children memory photo.';
+    let photos = newChildMemImages
+      .filter((item) => Boolean(item.image))
+      .map((item) => ({ image: item.image }));
+
+    if (photos.length === 0) {
+      if (!video) {
+        showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
+        return;
+      }
+      const poster = await captureVideoPoster(video);
+      if (!poster) {
+        showFeedback(am ? 'የቪዲዮ ፖስተር ማውጣት አልተቻለም።' : 'Could not generate a video poster. Please try another video.');
+        return;
+      }
+      photos = [{ image: poster }];
+    }
+
+    const result = await saveChildrenMemoryBatch({
+      existingId: editingChildMemoryId,
+      photos,
+      title,
+      description,
+      event,
+      date,
+      video,
+    });
+    if (!result.ok) {
+      showFeedback(result.error || 'Unable to save this memory right now. Please try again.');
+      return;
+    }
 
     if (editingChildMemoryId) {
-      const existing = childMemories.find((x) => x.id === editingChildMemoryId);
-      let image = images[0] || '';
-      if (!image && video) {
-        image = (await captureVideoPoster(video)) || '';
-      }
-      if (!image) {
-        showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
-        return;
-      }
-      const extraImages = images.slice(1);
-      const stamp = Date.now();
-      if (existing) {
-        updateChildrenMemory({
-          ...existing,
-          title,
-          description,
-          event,
-          date,
-          image,
-          video,
-        });
-        extraImages.forEach((extraImage, index) => {
-          addChildrenMemory({
-            id: `child-mem-${stamp}-extra-${index}`,
-            title: `${title} ${index + 2}`,
-            description,
-            event,
-            date,
-            image: extraImage,
-          });
-        });
-      }
       showFeedback(
-        extraImages.length > 0
-          ? (am
-            ? `መረጃው ተስተካክሏል፤ ${extraImages.length} ተጨማሪ ትዝታ${extraImages.length === 1 ? '' : 'ዎች'} ተጨምረዋል!`
-            : `Memory updated and ${extraImages.length} new ${extraImages.length === 1 ? 'memory' : 'memories'} added!`)
-          : (am ? 'የትዝታው መረጃ ተስተካክሏል!' : 'Memory updated!')
+        photos.length > 1
+          ? `Memory updated with ${photos.length} photos in the new order!`
+          : 'Memory updated!'
       );
     } else {
-      if (!images.length && !video) {
-        showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
-        return;
-      }
-      const stamp = Date.now();
-      if (images.length) {
-        images.forEach((image, index) => {
-          addChildrenMemory({
-            id: `child-mem-${stamp}-${index}`,
-            title: images.length > 1 ? `${title} ${index + 1}` : title,
-            description,
-            event,
-            date,
-            image,
-            video: index === 0 ? video : undefined,
-          });
-        });
-        showFeedback(
-          am
-            ? `${images.length} የልጆች ትዝታዎች ተቀምጠዋል!`
-            : `${images.length} children memories added to the gallery!`
-        );
-      } else if (video) {
-        const poster = await captureVideoPoster(video);
-        if (!poster) {
-          showFeedback(am ? 'የቪዲዮ ፖስተር ማውጣት አልተቻለም።' : 'Could not generate a video poster. Please try another video.');
-          return;
-        }
-        addChildrenMemory({
-          id: `child-mem-${stamp}`,
-          title,
-          description,
-          event,
-          date,
-          image: poster,
-          video,
-        });
-        showFeedback(am ? 'አዲስ የቪዲዮ ትዝታ ተቀምጧል!' : 'New video memory added to the gallery!');
-      }
+      showFeedback(
+        am
+          ? `${photos.length} ፎቶ${photos.length === 1 ? '' : 'ዎች'} በአንድ ትዝታ ተቀምጠዋል!`
+          : `Memory saved with ${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} in one post!`
+      );
     }
 
     resetChildMemoryForm();
@@ -1284,6 +1366,30 @@ export default function AdminDashboard({
   const removeChildMemoryDraftImage = (id: string) => {
     setNewChildMemImages((prev) => prev.filter((item) => item.id !== id));
     if (memCropTargetId === id) closeMemCrop();
+  };
+
+  const moveChildMemoryDraft = (id: string, direction: -1 | 1) => {
+    setNewChildMemImages((prev) => {
+      const from = prev.findIndex((item) => item.id === id);
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  };
+
+  const reorderChildMemoryDraft = (sourceId: string, targetId: string) => {
+    if (!sourceId || sourceId === targetId) return;
+    setNewChildMemImages((prev) => {
+      const from = prev.findIndex((item) => item.id === sourceId);
+      const to = prev.findIndex((item) => item.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   const handleChildMemoryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1506,10 +1612,14 @@ export default function AdminDashboard({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base lg:text-lg font-black text-white tracking-tight leading-tight truncate">
-                {am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን — ማዕከላዊ የአስተዳዳሪ መቆጣጠሪያ' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church — Central Admin'}
+                {isStaff
+                  ? (am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን — የቤተክርስቲያን ሠራተኞች መቆጣጠሪያ' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church — Church Staff Dashboard')
+                  : (am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን — ማዕከላዊ የአስተዳዳሪ መቆጣጠሪያ' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church — Central Admin')}
               </h3>
               <p className="text-[12px] text-slate-400 font-medium">
-                {am ? 'የከፍተኛ ቁጥጥርና የጠቅላላ የገጽ አስተዳደር ሥርዓት (ሁሉም ገጾችና ሞጁሎች)' : 'Senior Oversight & Overall Site Management System (All Pages & Modules)'}
+                {isStaff
+                  ? (am ? 'የአጠቃላይ እይታ፣ ልገሳዎችና አባላት ውስን አስተዳደር' : 'Limited Access: Overview, Donations & Members')
+                  : (am ? 'የከፍተኛ ቁጥጥርና የጠቅላላ የገጽ አስተዳደር ሥርዓት (ሁሉም ገጾችና ሞጁሎች)' : 'Senior Oversight & Overall Site Management System (All Pages & Modules)')}
               </p>
             </div>
           </div>
@@ -1563,27 +1673,35 @@ export default function AdminDashboard({
                 <button onClick={() => setActiveTab('overview')} className={tabBtn('overview')}>
                   <Home className="w-4 h-4" aria-hidden="true" /> {am ? 'አጠቃላይ እይታ' : 'Overview'}
                 </button>
-                <button onClick={() => setActiveTab('finance')} className={tabBtn('finance')}>
-                  <CalendarDays className="w-4 h-4" aria-hidden="true" /> {am ? 'ወርሃዊ ሒሳብ' : 'Monthly Finance'}
-                </button>
+                {!isStaff && (
+                  <>
+                    <button onClick={() => setActiveTab('finance')} className={tabBtn('finance')}>
+                      <CalendarDays className="w-4 h-4" aria-hidden="true" /> {am ? 'ወርሃዊ ሒሳብ' : 'Monthly Finance'}
+                    </button>
+                    <button onClick={() => setActiveTab('expenses')} className={tabBtn('expenses')}>
+                      <Wallet className="w-4 h-4" aria-hidden="true" /> {am ? 'ወጪዎች' : 'Expenses'} ({expenses.length})
+                    </button>
+                    <button onClick={() => setActiveTab('children')} className={tabBtn('children')}>
+                      <Heart className="w-4 h-4" aria-hidden="true" /> {am ? 'የእኛ ትዝታዎች' : 'Our Memories'} ({childMemories.length})
+                    </button>
+                  </>
+                )}
                 <button onClick={() => setActiveTab('donations')} className={tabBtn('donations')}>
                   <ScrollText className="w-4 h-4" aria-hidden="true" /> {am ? 'ልገሳዎች' : 'Donations'} ({donorRows.length})
-                </button>
-                <button onClick={() => setActiveTab('expenses')} className={tabBtn('expenses')}>
-                  <Wallet className="w-4 h-4" aria-hidden="true" /> {am ? 'ወጪዎች' : 'Expenses'} ({expenses.length})
-                </button>
-                <button onClick={() => setActiveTab('children')} className={tabBtn('children')}>
-                  <Heart className="w-4 h-4" aria-hidden="true" /> {am ? 'የእኛ ትዝታዎች' : 'Our Memories'} ({childMemories.length})
                 </button>
                 <button onClick={() => setActiveTab('members')} className={tabBtn('members')}>
                   <Users className="w-4 h-4" aria-hidden="true" /> {am ? 'አባላት' : 'Members'} ({membershipRequests.length})
                 </button>
-                <button onClick={() => setActiveTab('inbox')} className={tabBtn('inbox')}>
-                  <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'መልእክቶች' : 'Messages'} ({contactMessages.length})
-                </button>
-                <button onClick={() => setActiveTab('settings')} className={tabBtn('settings')}>
-                  <Settings className="w-4 h-4" aria-hidden="true" /> {am ? 'ቅንብሮች' : 'Settings'}
-                </button>
+                {!isStaff && (
+                  <>
+                    <button onClick={() => setActiveTab('inbox')} className={tabBtn('inbox')}>
+                      <Mail className="w-4 h-4" aria-hidden="true" /> {am ? 'መልእክቶች' : 'Messages'} ({contactMessages.length})
+                    </button>
+                    <button onClick={() => setActiveTab('settings')} className={tabBtn('settings')}>
+                      <Settings className="w-4 h-4" aria-hidden="true" /> {am ? 'ቅንብሮች' : 'Settings'}
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* TAB 1: OVERVIEW & HOME PAGE MANAGEMENT */}
@@ -1610,21 +1728,23 @@ export default function AdminDashboard({
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('finance')}
-                        className="btn btn-sm btn-primary rounded-xl min-h-11"
-                      >
-                        <TrendingUp className="w-4 h-4" aria-hidden="true" />
-                        {am ? 'ሙሉ ወርሃዊ ሒሳብ' : 'Open Monthly Finance'}
-                      </button>
+                      {!isStaff && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('finance')}
+                          className="btn btn-sm btn-primary rounded-xl min-h-11"
+                        >
+                          <TrendingUp className="w-4 h-4" aria-hidden="true" />
+                          {am ? 'ሙሉ ወርሃዊ ሒሳብ' : 'Open Monthly Finance'}
+                        </button>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
                       <div className="rounded-xl bg-white border border-slate-200 p-3">
                         <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ገቢ' : 'Income This Month'}</span>
                         <span className="text-lg font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
-                        <span className="block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots'}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት + በእጅ የተጻፈ' : 'Verified screenshots + manual income'}</span>
                       </div>
                       <div className="rounded-xl bg-white border border-slate-200 p-3">
                         <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
@@ -1672,7 +1792,7 @@ export default function AdminDashboard({
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የህፃናት ምዝገባ' : 'Children Roster'}</span>
-                      <span className="text-lg sm:text-xl font-black text-slate-900">{childrenList.length} {am ? 'ልጆች' : 'Kids'}</span>
+                      <span className="text-lg sm:text-xl font-black text-slate-900">{childrenCount ?? childrenList.length} {am ? 'ልጆች' : 'Kids'}</span>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'አባላት' : 'Members'}</span>
@@ -1791,7 +1911,7 @@ export default function AdminDashboard({
               )}
 
               {/* TAB: MONTHLY FINANCE — Ethiopian calendar months and yearly totals */}
-              {activeTab === 'finance' && (
+              {!isStaff && activeTab === 'finance' && (
                 <div className="space-y-6">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1810,16 +1930,30 @@ export default function AdminDashboard({
                           </p>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-full bg-indigo-100 text-indigo-700 px-3 py-1 text-[11px] font-black uppercase">
-                        {am ? `ወር ${currentEthMonth} ከ13` : `Month ${currentEthMonth} of 13`}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openManualIncomeEditor(currentMonthKey)}
+                          className="btn btn-sm min-h-11 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          {am ? 'ገቢ ጨምር / አስተካክል' : 'Add / Edit Income'}
+                        </button>
+                        <span className="rounded-full bg-indigo-100 text-indigo-700 px-3 py-1 text-[11px] font-black uppercase">
+                          {am ? `ወር ${currentEthMonth} ከ13` : `Month ${currentEthMonth} of 13`}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
                       <div className="card p-4">
                         <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ገቢ' : 'Income This Month'}</span>
                         <span className="text-lg sm:text-xl font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
-                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots only'}</span>
+                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">
+                          {am
+                            ? `የተረጋገጡ ስክሪንሾት ${usdLabel(currentMonthProofIncome)} + በእጅ ${usdLabel(currentMonthManualIncome)}`
+                            : `Verified ${usdLabel(currentMonthProofIncome)} + manual ${usdLabel(currentMonthManualIncome)}`}
+                        </span>
                       </div>
                       <div className="card p-4">
                         <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
@@ -1851,7 +1985,7 @@ export default function AdminDashboard({
                     <p className="text-xs font-semibold text-slate-500 leading-relaxed">
                       {am
                         ? 'ገቢ የሚቆጠረው ከተረጋገጡ የባንክ ስክሪንሾት ብቻ ነው። ወጪዎች የተመዘገቡት በሙሉ ናቸው። ወራት በኢትዮጵያ ዘመን አቆጣጠር ናቸው፤ ዓመቱ በመስከረም ይጀምራል።'
-                        : 'Income counts verified bank screenshots only. Expenses count every recorded expense. Months follow the Ethiopian calendar, which starts in Meskerem (September). When a month ends, its totals stay in the yearly total.'}
+                        : 'Income combines verified bank screenshots and manual income entries. Expenses count every recorded expense. Months follow the Ethiopian calendar, which starts in Meskerem (September). When a month ends, its totals stay in the yearly total.'}
                     </p>
                   </div>
 
@@ -1899,7 +2033,7 @@ export default function AdminDashboard({
                     </div>
 
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[720px] text-sm text-left">
+                      <table className="w-full min-w-[860px] text-sm text-left">
                         <thead>
                           <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400">
                             <th className="py-2.5 px-3 font-black">{am ? 'ወር' : 'Month'}</th>
@@ -1907,6 +2041,7 @@ export default function AdminDashboard({
                             <th className="py-2.5 px-3 font-black text-right">{am ? 'ገቢ' : 'Income'}</th>
                             <th className="py-2.5 px-3 font-black text-right">{am ? 'ወጪ' : 'Expenses'}</th>
                             <th className="py-2.5 px-3 font-black text-right">{am ? 'ቀሪ' : 'Balance'}</th>
+                            <th className="py-2.5 px-3 font-black">Manual income</th>
                             <th className="py-2.5 px-3 font-black">{am ? 'ሁኔታ' : 'Status'}</th>
                           </tr>
                         </thead>
@@ -1925,6 +2060,18 @@ export default function AdminDashboard({
                               <td className="py-3 px-3 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">{usdLabel(row.income)}</td>
                               <td className="py-3 px-3 text-right font-bold text-rose-600 tabular-nums whitespace-nowrap">{usdLabel(row.expense)}</td>
                               <td className={`py-3 px-3 text-right font-black tabular-nums whitespace-nowrap ${row.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(row.balance)}</td>
+                              <td className="py-3 px-3">
+                                <button
+                                  type="button"
+                                  onClick={() => openManualIncomeEditor(row.key)}
+                                  className="btn btn-xs min-h-11 bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" aria-hidden="true" /> Edit
+                                </button>
+                                <p className="mt-1 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                                  {row.manualCount > 0 ? `${usdLabel(row.manualIncome)} · ${row.manualCount} ${row.manualCount === 1 ? 'entry' : 'entries'}` : 'No manual entries'}
+                                </p>
+                              </td>
                               <td className="py-3 px-3">
                                 <span className={`badge !px-2 !py-0.5 text-[10px] font-black uppercase whitespace-nowrap ${
                                   row.status === 'current'
@@ -1951,6 +2098,9 @@ export default function AdminDashboard({
                             <td className="py-3 px-3 text-right text-emerald-700 tabular-nums whitespace-nowrap">{usdLabel(financeYearTotals.income)}</td>
                             <td className="py-3 px-3 text-right text-rose-600 tabular-nums whitespace-nowrap">{usdLabel(financeYearTotals.expense)}</td>
                             <td className={`py-3 px-3 text-right tabular-nums whitespace-nowrap ${financeYearTotals.balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{usdLabel(financeYearTotals.balance)}</td>
+                            <td className="py-3 px-3 text-right text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap">
+                              {usdLabel(financeMonthRows.reduce((sum, row) => sum + row.manualIncome, 0))}
+                            </td>
                             <td className="py-3 px-3 text-[11px] font-bold text-slate-500">
                               {financeYear < currentEthYear
                                 ? (am ? 'የተዘጋ ዓመት' : 'Closed year')
@@ -1969,6 +2119,129 @@ export default function AdminDashboard({
                         : `Closed months so far: Income ${usdLabel(closedFinanceIncome)} • Expenses ${usdLabel(closedFinanceExpense)} • Balance ${usdLabel(closedFinanceIncome - closedFinanceExpense)}`}
                     </p>
                   </div>
+
+                  {editingFinanceMonthKey && manualIncomeMonthInfo && (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h4 className="text-sm sm:text-base font-black text-slate-900">
+                            Manual income — {manualIncomeMonthInfo.name} {manualIncomeMonthParts?.[0]} EC
+                          </h4>
+                          <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                            Add, edit or delete manual income entries for this Ethiopian month. Verified screenshots are still counted automatically.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingFinanceMonthKey(null);
+                            resetManualIncomeForm();
+                          }}
+                          className="btn btn-sm btn-secondary rounded-xl min-h-11"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" /> Close
+                        </button>
+                      </div>
+
+                      <form onSubmit={handleManualIncomeSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-4">
+                          <label htmlFor="manual-income-title" className="label">Income source / title</label>
+                          <input
+                            id="manual-income-title"
+                            type="text"
+                            value={manualIncomeTitle}
+                            onChange={(e) => setManualIncomeTitle(e.target.value)}
+                            placeholder="e.g. Monthly offering, special gift"
+                            className="input"
+                            required
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label htmlFor="manual-income-amount" className="label">Amount (USD)</label>
+                          <input
+                            id="manual-income-amount"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={manualIncomeAmount}
+                            onChange={(e) => setManualIncomeAmount(e.target.value)}
+                            placeholder="0.00"
+                            className="input"
+                            required
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <label htmlFor="manual-income-note" className="label">Note (optional)</label>
+                          <input
+                            id="manual-income-note"
+                            type="text"
+                            value={manualIncomeNote}
+                            onChange={(e) => setManualIncomeNote(e.target.value)}
+                            placeholder="Reference or description"
+                            className="input"
+                          />
+                        </div>
+                        <div className="sm:col-span-2 flex flex-wrap sm:flex-col gap-2">
+                          <button type="submit" className="btn btn-sm btn-primary min-h-11 w-full">
+                            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                            {editingManualIncomeId ? 'Save Entry' : 'Add Income'}
+                          </button>
+                          {editingManualIncomeId && (
+                            <button
+                              type="button"
+                              onClick={resetManualIncomeForm}
+                              className="btn btn-sm btn-secondary min-h-11 w-full"
+                            >
+                              Cancel Edit
+                            </button>
+                          )}
+                        </div>
+                      </form>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-black uppercase tracking-wide text-slate-500">
+                          Entries for this month ({editingMonthManualIncome.length})
+                        </p>
+                        {editingMonthManualIncome.length === 0 ? (
+                          <p className="text-sm font-medium text-slate-500 rounded-xl border border-dashed border-emerald-200 bg-white/70 p-3 text-center">
+                            No manual income entries for this month yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {editingMonthManualIncome.map((entry) => (
+                              <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-100 bg-white p-3">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-slate-900 break-words">{entry.title}</p>
+                                  {entry.note && <p className="text-xs text-slate-500 break-words">{entry.note}</p>}
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-sm font-black text-emerald-700 tabular-nums">{usdLabel(Number(entry.amount) || 0)}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditManualIncome(entry)}
+                                    className="btn btn-xs min-h-10 bg-indigo-50 hover:bg-indigo-100 text-indigo-700"
+                                    title="Edit manual income"
+                                    aria-label={`Edit ${entry.title}`}
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" aria-hidden="true" /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteManualIncomeEntry(entry)}
+                                    className="btn btn-xs min-h-10 bg-red-50 hover:bg-red-100 text-red-600"
+                                    title="Delete manual income"
+                                    aria-label={`Delete ${entry.title}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Current month's verified income entries */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -2038,13 +2311,18 @@ export default function AdminDashboard({
               )}
 
               {/* TAB 2: OUR MEMORIES PAGE MANAGEMENT */}
-              {activeTab === 'children' && (
+              {!isStaff && activeTab === 'children' && (
                 <div className="space-y-6">
                   <div className="space-y-4">
                     <div>
                       <h4 className="text-base font-black text-slate-900">
                         {am ? 'የእኛ ትዝታዎች ማስተዳደሪያ' : 'Our Memories Gallery'}
                       </h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                        {am
+                          ? 'ብዙ ፎቶዎችን ይምረጡ፤ ከማስቀመጥዎ በፊት ቅደም ተከተላቸውን ይቀይሩ። የመጀመሪያው ፎቶ ዋና ፎቶ ይሆናል። የመነሻ ገጹ ሰሌዳ በየወሩ በራስ-ሰር እስከ 10 ፎቶዎችን ከዚህ ይመርጣል።'
+                          : 'Choose several photos and change their order before saving. The first photo is the cover. The home billboard automatically picks up to 10 photos from here and changes them every Ethiopian month.'}
+                      </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -2081,8 +2359,8 @@ export default function AdminDashboard({
                         <h4 className="text-sm font-black text-pink-900 flex items-center gap-2">
                           <Camera className="w-4 h-4 text-pink-600" aria-hidden="true" />
                           {editingChildMemoryId
-                            ? (am ? 'የትዝታ ፎቶውን ያስተካክሉ' : 'Edit Memory Photo')
-                            : (am ? 'አዲስ የትዝታ ፎቶ ያስቀምጡ' : 'Add a New Memory Photo')}
+                            ? (am ? 'የትዝታ ፖስቱን ያስተካክሉ' : 'Edit Memory Post')
+                            : (am ? 'አዲስ የትዝታ ፖስት ያስቀምጡ' : 'Add a New Memory Post')}
                         </h4>
                         <button
                           type="button"
@@ -2106,13 +2384,9 @@ export default function AdminDashboard({
                           />
                           {newChildMemImages.length > 1 && (
                             <p className="text-[11px] text-pink-700 font-medium mt-1">
-                              {editingChildMemoryId
-                                ? (am
-                                  ? `የሚስተካከለው ትዝታ ርዕሱን ይይዛል፤ ተጨማሪ ፎቶዎች እንደ «${newChildMemTitle.trim() || 'ርዕስ'} 2»፣ «${newChildMemTitle.trim() || 'ርዕስ'} 3» ይቀመጣሉ።`
-                                  : `The edited memory keeps its title; extra photos are saved as “${newChildMemTitle.trim() || 'Title'} 2”, “${newChildMemTitle.trim() || 'Title'} 3”, …`)
-                                : (am
-                                  ? 'እያንዳንዱ ፎቶ የተለየ ትዝታ ሆኖ ይቀመጣል፤ ርዕሶቹ ከ1 እስከ ቁጥሩ ይቀጥላሉ።'
-                                  : `Each photo becomes its own memory with numbered titles (“${newChildMemTitle.trim() || 'Title'} 1”, “${newChildMemTitle.trim() || 'Title'} 2”, …).`)}
+                              {am
+                                ? 'ሁሉም ፎቶዎች በአንድ ትዝታ ሆነው ይቀመጣሉ። የመጀመሪያው ፎቶ ሽፋን ነው፤ ጎብኚዎች በስላይድ ማየት ይችላሉ።'
+                                : 'All photos stay together in one memory post. The first photo is the cover, and visitors can swipe or slide through the photos.'}
                             </p>
                           )}
                         </div>
@@ -2183,38 +2457,91 @@ export default function AdminDashboard({
                         {newChildMemImages.length > 0 && (
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {newChildMemImages.map((item, index) => (
-                              <div key={item.id} className="relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100">
-                                <div className="aspect-4/3">
+                              <div
+                                key={item.id}
+                                draggable
+                                onDragStart={(e) => {
+                                  setDraggingChildMemoryDraftId(item.id);
+                                  e.dataTransfer.effectAllowed = 'move';
+                                  e.dataTransfer.setData('text/plain', item.id);
+                                }}
+                                onDragOver={(e) => {
+                                  e.preventDefault();
+                                  e.dataTransfer.dropEffect = 'move';
+                                }}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  const sourceId = e.dataTransfer.getData('text/plain') || draggingChildMemoryDraftId || '';
+                                  reorderChildMemoryDraft(sourceId, item.id);
+                                  setDraggingChildMemoryDraftId(null);
+                                }}
+                                onDragEnd={() => setDraggingChildMemoryDraftId(null)}
+                                className={`relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100 cursor-grab active:cursor-grabbing transition-opacity ${draggingChildMemoryDraftId === item.id ? 'opacity-50' : ''}`}
+                              >
+                                <div className="relative aspect-4/3">
                                   <img
                                     src={item.image}
                                     alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
                                     className="w-full h-full object-cover"
+                                    draggable={false}
                                   />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeChildMemoryDraftImage(item.id)}
+                                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-colors"
+                                    aria-label={am ? `ፎቶ ${index + 1} አስወግድ` : `Remove photo ${index + 1}`}
+                                    title={am ? 'አስወግድ' : 'Remove photo'}
+                                  >
+                                    <X className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openMemCropForPhoto(item.image, item.id)}
+                                    className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-pink-50 text-pink-700 px-2.5 py-1.5 text-[11px] font-bold shadow-md"
+                                  >
+                                    <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Adjust'}
+                                  </button>
+                                  {index === 0 && newChildMemVideo && (
+                                    <span className="absolute top-2 left-2 rounded-full bg-pink-600 text-white text-[10px] font-bold px-2 py-1 shadow-md">
+                                      {am ? 'የቪዲዮ ፖስተር' : 'Video poster'}
+                                    </span>
+                                  )}
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => removeChildMemoryDraftImage(item.id)}
-                                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-colors"
-                                  aria-label={am ? `ፎቶ ${index + 1} አስወግድ` : `Remove photo ${index + 1}`}
-                                  title={am ? 'አስወግድ' : 'Remove photo'}
-                                >
-                                  <X className="w-4 h-4" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openMemCropForPhoto(item.image, item.id)}
-                                  className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-pink-50 text-pink-700 px-2.5 py-1.5 text-[11px] font-bold shadow-md"
-                                >
-                                  <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Adjust'}
-                                </button>
-                                {index === 0 && newChildMemVideo && (
-                                  <span className="absolute top-2 left-2 rounded-full bg-pink-600 text-white text-[10px] font-bold px-2 py-1 shadow-md">
-                                    {am ? 'የቪዲዮ ፖስተር' : 'Video poster'}
+                                <div className="flex items-center justify-between gap-1 border-t border-pink-200 bg-white px-1.5 py-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => moveChildMemoryDraft(item.id, -1)}
+                                    disabled={index === 0}
+                                    title="Move photo earlier"
+                                    aria-label={`Move photo ${index + 1} earlier`}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-pink-700 hover:bg-pink-100 disabled:cursor-not-allowed disabled:opacity-30"
+                                  >
+                                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase tracking-wide text-pink-700">
+                                    <GripVertical className="w-3 h-3" aria-hidden="true" />
+                                    {index === 0 ? 'Cover' : `#${index + 1}`}
                                   </span>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => moveChildMemoryDraft(item.id, 1)}
+                                    disabled={index === newChildMemImages.length - 1}
+                                    title="Move photo later"
+                                    aria-label={`Move photo ${index + 1} later`}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-pink-700 hover:bg-pink-100 disabled:cursor-not-allowed disabled:opacity-30"
+                                  >
+                                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                </div>
                               </div>
                             ))}
                           </div>
+                        )}
+
+                        {newChildMemImages.length > 1 && (
+                          <p className="text-[11px] text-slate-500 font-medium">
+                            Drag photos or use the arrow buttons to reorder them. The first photo is the cover. This order is saved when you press Save.
+                          </p>
                         )}
 
                         <div className="flex flex-wrap items-center gap-2">
@@ -2251,11 +2578,11 @@ export default function AdminDashboard({
                         <p className="text-[11px] text-slate-500 font-medium">
                           {editingChildMemoryId
                             ? (am
-                              ? 'እንደ አዲስ ማስገባት ሁሉ ተጨማሪ ፎቶዎችን መምረጥ ይችላሉ። እያንዳንዱ ተጨማሪ ፎቶ ከላይ ባሉት መረጃዎች ጋር አዲስ ትዝታ ሆኖ ይቀመጣል፤ መጀመሪያውን ፎቶ ለመተካት በX ምልክቱ ያስወግዱት። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
-                              : 'You can add more photos while editing, just like a new upload. Each extra photo becomes its own new memory with the details above; remove the existing photo with X to replace it. Press “Adjust” to frame any photo in 4:3.')
+                              ? 'ተጨማሪ ፎቶዎችን መምረጥ፣ ማስወገድ ወይም ቅደም ተከተላቸውን መቀየር ይችላሉ። ሁሉም ፎቶዎች በዚህ አንድ ትዝታ ውስጥ ይቀመጣሉ። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
+                              : 'You can add, remove, or reorder photos while editing. All photos stay together in this one memory post. Press “Adjust” to frame any photo in 4:3.')
                             : (am
-                              ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ማንኛውንም ፎቶ ለማስወገድ በX ምልክቱ ይጫኑ፤ «አስተካክል» በመጫን ቅርጹን ያስተካክሉ። እያንዳንዱ ፎቶ ከላይ ካሉት መረጃዎች ጋር የተለየ ትዝታ ሆኖ ይቀመጣል።'
-                              : 'Select several photos at once. Tap the X on any photo to remove it, or “Adjust” to frame it in 4:3. Each photo is saved as its own memory with the event, date, and description above.')}
+                              ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ሁሉም በአንድ ትዝታ ውስጥ ይቀመጣሉ፤ ጎብኚዎች በስላይድ ያያሉ። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
+                              : 'Select several photos at once. They are saved together in one memory post, and visitors can slide or swipe through them. Tap “Adjust” to frame any photo in 4:3.')}
                         </p>
                       </div>
 
@@ -2409,6 +2736,12 @@ export default function AdminDashboard({
                             {m.video && <Video className="w-3 h-3" aria-hidden="true" />}
                             {m.event}
                           </span>
+                          {!m.video && getChildrenMemoryImages(m).length > 1 && (
+                            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[11px] font-bold px-2.5 py-1 shadow-md">
+                              <ImageIcon className="w-3 h-3" aria-hidden="true" />
+                              {getChildrenMemoryImages(m).length}
+                            </span>
+                          )}
                         </div>
                         <div className="p-3 space-y-1 text-left">
                           <h5 className="font-bold text-sm text-slate-900 pt-1">{m.title}</h5>
@@ -2502,15 +2835,14 @@ export default function AdminDashboard({
 
               {/* TAB 3: 3 CORE CAUSES & VISION MANAGEMENT */}
               {/* TAB 4: MEMORY GALLERY MANAGEMENT */}
-              {activeTab === 'memories' && (
+              {!isStaff && activeTab === 'memories' && (
                 <div className="space-y-6">
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div>
                       <h4 className="text-base font-black text-slate-900">Memory &amp; Photo Gallery Control</h4>
                       <p className="text-sm text-slate-500">Archive photos and short 9:16 video clips documenting class learning, worship &amp; holy events, and summer camp memories.</p>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
-                        <Tv className="w-3.5 h-3.5" aria-hidden="true" />
-                        Tap the TV icon on any photo to feature it on the home-page digital billboard (repeat cycle). Tap again to remove it.
+                      <p className="text-xs text-slate-500 leading-relaxed mt-1">
+                        The home-page billboard automatically selects up to 10 photos from the Memory Hub each month. Video memories are excluded, and the selection refreshes automatically when a new month begins.
                       </p>
                     </div>
 
@@ -2676,22 +3008,7 @@ export default function AdminDashboard({
                             className="w-full h-36 object-cover bg-slate-100"
                           />
                         ) : (
-                          <div className="relative">
-                            <img src={p.image} alt={p.title} className="w-full h-36 object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => toggleBillboard(p.id)}
-                              title={p.billboard ? 'Remove from home billboard' : 'Show on home billboard'}
-                              aria-pressed={p.billboard}
-                              className={`absolute top-2 right-2 w-9 h-9 rounded-full flex items-center justify-center shadow-md border transition-colors cursor-pointer ${
-                                p.billboard
-                                  ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
-                                  : 'bg-white/95 text-slate-500 border-slate-200 hover:bg-indigo-50 hover:text-indigo-600'
-                              }`}
-                            >
-                              <Tv className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                          </div>
+                          <img src={p.image} alt={p.title} className="w-full h-36 object-cover" />
                         )}
                         <div className="p-3 space-y-1 text-left">
                           <span className="badge-indigo !px-2 !py-0.5 text-[11px]">
@@ -2737,9 +3054,9 @@ export default function AdminDashboard({
                   {/* Current Ethiopian month income snapshot */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
                     <div className="card p-4">
-                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} የተረጋገጠ ገቢ` : `${currentMonthInfo.name} Verified Income`}</span>
+                      <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} ገቢ` : `${currentMonthInfo.name} Income`}</span>
                       <span className="text-lg font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
-                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{currentMonthProofs.length} {am ? 'ስክሪንሾት' : 'screenshot(s)'}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{currentMonthProofs.length} {am ? 'ስክሪንሾት' : 'screenshot(s)'} + {am ? 'በእጅ' : 'manual'}</span>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? 'የዚህ ወር ወጪ' : 'Expenses This Month'}</span>
@@ -2804,7 +3121,7 @@ export default function AdminDashboard({
               )}
 
               {/* TAB: EXPENSES — every entry is subtracted from Total Raised */}
-              {activeTab === 'expenses' && (
+              {!isStaff && activeTab === 'expenses' && (
                 <div className="space-y-6">
 
                   {/* Expense summary: current Ethiopian month + all-time */}
@@ -2812,7 +3129,7 @@ export default function AdminDashboard({
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} ገቢ` : `${currentMonthInfo.name} Income`}</span>
                       <span className="text-lg sm:text-xl font-black text-emerald-700">{usdLabel(currentMonthIncome)}</span>
-                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት' : 'Verified screenshots'}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-slate-500">{am ? 'የተረጋገጡ ስክሪንሾት + በእጅ' : 'Verified screenshots + manual income'}</span>
                     </div>
                     <div className="card p-4">
                       <span className="text-[11px] font-black uppercase text-slate-400 block">{am ? `${currentMonthInfo.nameAm} ወጪ` : `${currentMonthInfo.name} Expenses`}</span>
@@ -2999,7 +3316,7 @@ export default function AdminDashboard({
               )}
 
               {/* TAB: MESSAGES — Gmail-style inbox, sent mail with attachments, and member signup/login activity */}
-              {activeTab === 'inbox' && (
+              {!isStaff && activeTab === 'inbox' && (
                 <div className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -3234,7 +3551,7 @@ export default function AdminDashboard({
               )}
 
               {/* TAB 8: SETTINGS — counters, bank channels & church contact information */}
-              {activeTab === 'settings' && (
+              {!isStaff && activeTab === 'settings' && (
                 <div className="space-y-6">
 
                   {/* 1. Bank transfer channels shown to donors */}

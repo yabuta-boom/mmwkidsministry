@@ -1,18 +1,3 @@
-import {
-  sundaySchoolHeroImg,
-  christianSchoolImg,
-  ethiopiaKidsLearning,
-  ethiopiaKidsMeals,
-  ethiopiaKidsChoir,
-  ethiopiaKidsClass,
-  africaKidsSchool,
-  childrenLearningClass,
-  kidsReading,
-  schoolKidsSmiling,
-  childrenJoy,
-  notebookWriting,
-  africanChildren,
-} from './data';
 import { apiAction } from './api';
 
 export interface ChildrenMemoryPhoto {
@@ -22,186 +7,34 @@ export interface ChildrenMemoryPhoto {
   event: string;
   date: string;
   image: string;
+  images?: string[];
   video?: string;
   pinned?: boolean;
 }
 
-export const INITIAL_CHILDREN_GALLERY: ChildrenMemoryPhoto[] = [
-  {
-    id: 'cm-1',
-    title: 'Little Ones at Sunday School',
-    description: 'Our youngest class arriving with bright smiles for a morning of songs and Bible stories.',
-    event: 'Sunday Gathering',
-    date: 'January 2026',
-    image: ethiopiaKidsMeals,
-    pinned: true,
-  },
-  {
-    id: 'cm-2',
-    title: 'Playtime & Joy',
-    description: 'The little ones sharing toys and laughter after their lesson.',
-    event: 'Sunday Gathering',
-    date: 'February 2026',
-    image: childrenJoy,
-  },
-  {
-    id: 'cm-3',
-    title: 'Tiny Hands, Big Faith',
-    description: 'Preschool children learning to fold their hands and pray together.',
-    event: 'Bible Class',
-    date: 'March 2026',
-    image: sundaySchoolHeroImg,
-  },
-  {
-    id: 'cm-4',
-    title: 'Reading Circle',
-    description: 'Students taking turns reading Bible stories aloud.',
-    event: 'Bible Class',
-    date: 'January 2026',
-    image: ethiopiaKidsLearning,
-    pinned: true,
-  },
-  {
-    id: 'cm-5',
-    title: 'Focused Group Study',
-    description: 'Elementary students working through their workbooks with volunteer teachers.',
-    event: 'Bible Class',
-    date: 'February 2026',
-    image: childrenLearningClass,
-  },
-  {
-    id: 'cm-6',
-    title: 'Storybook Time',
-    description: 'Children enjoying illustrated Bible storybooks during free reading.',
-    event: 'Reading Program',
-    date: 'March 2026',
-    image: kidsReading,
-  },
-  {
-    id: 'cm-7',
-    title: 'Smiles After Service',
-    description: 'Students and teachers smiling together after a joyful Sunday gathering.',
-    event: 'Sunday Gathering',
-    date: 'April 2026',
-    image: schoolKidsSmiling,
-  },
-  {
-    id: 'cm-8',
-    title: 'Youth Choir Worship',
-    description: 'The youth choir leading the congregation in songs of praise.',
-    event: 'Choir & Worship',
-    date: 'January 2026',
-    image: ethiopiaKidsChoir,
-    pinned: true,
-  },
-  {
-    id: 'cm-9',
-    title: 'Classroom Leaders',
-    description: 'Older students helping to lead lessons and mentor the younger children.',
-    event: 'Leadership Training',
-    date: 'February 2026',
-    image: ethiopiaKidsClass,
-  },
-  {
-    id: 'cm-10',
-    title: 'Walk of Faith',
-    description: 'Youth walking together to the Sunday school compound in the morning light.',
-    event: 'Outreach',
-    date: 'March 2026',
-    image: africaKidsSchool,
-  },
-  {
-    id: 'cm-11',
-    title: 'Notes & New Beginnings',
-    description: 'New notebooks handed out to every student at the start of the term.',
-    event: 'School Supplies',
-    date: 'April 2026',
-    image: notebookWriting,
-  },
-  {
-    id: 'cm-12',
-    title: 'One Big Family',
-    description: 'All of our Sunday school children gathered together after worship.',
-    event: 'Sunday Gathering',
-    date: 'May 2026',
-    image: africanChildren,
-  },
-  {
-    id: 'cm-13',
-    title: 'Kingdom Academy Vision',
-    description: 'The future home of our children — a place of learning, faith, and growth.',
-    event: 'Kingdom Academy',
-    date: 'May 2026',
-    image: christianSchoolImg,
-  },
-  {
-    id: 'cm-14',
-    title: 'Story Time in Bible Class',
-    description: 'Children gathered around illustrated Bible stories during Sunday school reading time.',
-    event: 'Bible Class',
-    date: 'June 2026',
-    image: kidsReading,
-    pinned: true,
-  },
-  {
-    id: 'cm-15',
-    title: 'Learning Together in Class',
-    description: 'Students helping one another through their lessons with volunteer teachers.',
-    event: 'Bible Class',
-    date: 'June 2026',
-    image: childrenLearningClass,
-    pinned: true,
-  },
-  {
-    id: 'cm-16',
-    title: 'Walking Together in Faith',
-    description: 'Friends walking to the Sunday school compound with joy and expectation.',
-    event: 'Outreach',
-    date: 'July 2026',
-    image: africaKidsSchool,
-  },
-  {
-    id: 'cm-17',
-    title: 'Friendship & Joy',
-    description: 'Laughter and friendship filling the children’s ministry campus.',
-    event: 'Sunday Gathering',
-    date: 'July 2026',
-    image: childrenJoy,
-  },
-  {
-    id: 'cm-18',
-    title: 'Big Family Smiles',
-    description: 'Teachers and students celebrating another blessed Sunday together.',
-    event: 'Sunday Gathering',
-    date: 'July 2026',
-    image: schoolKidsSmiling,
-  },
-  {
-    id: 'cm-19',
-    title: 'New Notebooks, New Hope',
-    description: 'Fresh notebooks ready for a new term of learning and growth.',
-    event: 'School Supplies',
-    date: 'July 2026',
-    image: notebookWriting,
-  },
-  {
-    id: 'cm-20',
-    title: 'Our Growing Family',
-    description: 'The children’s ministry family standing together in faith and love.',
-    event: 'Choir & Worship',
-    date: 'July 2026',
-    image: africanChildren,
-  },
-];
+export const INITIAL_CHILDREN_GALLERY: ChildrenMemoryPhoto[] = [];
 
-let cache: ChildrenMemoryPhoto[] = INITIAL_CHILDREN_GALLERY.map((item) => ({ ...item }));
+let cache: ChildrenMemoryPhoto[] = [];
 const listeners = new Set<() => void>();
 
+export function getChildrenMemoryImages(item: ChildrenMemoryPhoto): string[] {
+  const images = Array.isArray(item.images)
+    ? item.images.filter((img) => typeof img === 'string' && img.trim() !== '')
+    : [];
+  if (images.length > 0) return images;
+  return item.image ? [item.image] : [];
+}
+
 function normalize(items: ChildrenMemoryPhoto[]): ChildrenMemoryPhoto[] {
-  return items.map((item) => ({
-    ...item,
-    event: (item.event || 'General').trim() || 'General',
-  }));
+  return items.map((item) => {
+    const images = getChildrenMemoryImages(item);
+    return {
+      ...item,
+      event: (item.event || 'General').trim() || 'General',
+      image: images[0] || '',
+      images,
+    };
+  });
 }
 
 function emit() {
@@ -233,21 +66,14 @@ export function getChildrenMemories(): ChildrenMemoryPhoto[] {
   return cache;
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const WEEKLY_ROTATION_START = Date.UTC(2026, 11, 14);
-
 export function orderChildrenMemoriesForDisplay(
-  list: ChildrenMemoryPhoto[],
-  now: Date = new Date()
+  list: ChildrenMemoryPhoto[]
 ): ChildrenMemoryPhoto[] {
-  const uploadOrder = list.slice().reverse();
-  const pinned = uploadOrder.filter((item) => item.pinned);
-  const unpinned = uploadOrder.filter((item) => !item.pinned);
-  if (unpinned.length < 2) return [...pinned, ...unpinned];
-  const week = Math.floor((now.getTime() - WEEKLY_ROTATION_START) / WEEK_MS);
-  const shift = ((week % unpinned.length) + unpinned.length) % unpinned.length;
-  if (shift === 0) return [...pinned, ...unpinned];
-  return [...pinned, ...unpinned.slice(shift), ...unpinned.slice(0, shift)];
+  // The server and cache keep posts in the order chosen by the admin:
+  // first post first. Pinned posts stay above the rest.
+  const pinned = list.filter((item) => item.pinned);
+  const unpinned = list.filter((item) => !item.pinned);
+  return [...pinned, ...unpinned];
 }
 
 export function getChildrenMemoryEvents(): string[] {
@@ -267,6 +93,91 @@ export function updateChildrenMemory(item: ChildrenMemoryPhoto) {
   cache = normalize(cache.map((entry) => (entry.id === item.id ? { ...item } : entry)));
   emit();
   settle(snapshot, 'children_gallery_update', { item });
+}
+
+export interface ChildrenMemoryBatchPhoto {
+  existing?: boolean;
+  image: string;
+}
+
+export interface ChildrenMemoryBatchInput {
+  existingId?: string | null;
+  photos: ChildrenMemoryBatchPhoto[];
+  title: string;
+  description: string;
+  event: string;
+  date: string;
+  video?: string;
+}
+
+export async function saveChildrenMemoryBatch(input: ChildrenMemoryBatchInput) {
+  const snapshot = cache;
+  const photos = input.photos.filter((photo) => Boolean(photo.image));
+  if (photos.length === 0) {
+    return { ok: false, error: 'At least one photo is required.' };
+  }
+  const images = photos.map((photo) => photo.image);
+  const existingId = input.existingId || '';
+  const existingIndex = existingId ? cache.findIndex((item) => item.id === existingId) : -1;
+  const existing = existingIndex >= 0 ? cache[existingIndex] : undefined;
+  const video = (input.video || '').trim();
+  const stamp = Date.now();
+
+  const base: ChildrenMemoryPhoto = existing ?? {
+    id: `child-mem-${stamp}`,
+    title: '',
+    description: '',
+    event: 'General',
+    date: 'Current Term',
+    image: '',
+    images: [],
+  };
+  const nextItem: ChildrenMemoryPhoto = {
+    ...base,
+    title: input.title,
+    description: input.description,
+    event: input.event,
+    date: input.date,
+    image: images[0],
+    images,
+  };
+  if (video) {
+    nextItem.video = video;
+  } else {
+    delete nextItem.video;
+  }
+
+  if (existing && existingIndex >= 0) {
+    cache = normalize(cache.map((entry) => (entry.id === existingId ? nextItem : entry)));
+  } else {
+    cache = normalize([nextItem, ...cache]);
+  }
+  emit();
+
+  const result = await apiAction('children_gallery_batch', {
+    existingId: existingId || undefined,
+    photos: photos.map((photo) => ({ image: photo.image })),
+    title: input.title,
+    description: input.description,
+    event: input.event,
+    date: input.date,
+    video: video || undefined,
+  });
+  if (!result.ok) {
+    cache = snapshot;
+    emit();
+    return result;
+  }
+  const saved = result.item as ChildrenMemoryPhoto | undefined;
+  if (saved) {
+    if (existing && existingIndex >= 0) {
+      cache = normalize(cache.map((entry) => (entry.id === existingId ? saved : entry)));
+    } else {
+      cache = normalize(cache.map((entry) => (entry.id === nextItem.id ? saved : entry)));
+    }
+    emit();
+  }
+  return result;
 }
 
 export function removeChildrenMemory(id: string) {

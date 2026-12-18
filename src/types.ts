@@ -54,6 +54,14 @@ export interface Expense {
   timestamp: string; // ISO string
 }
 
+export interface FinanceIncomeEntry {
+  id: string;
+  monthKey: string;
+  title: string;
+  amount: number;
+  note?: string;
+}
+
 export interface MembershipRequest {
   id: string;
   memberType: 'person' | 'organization';

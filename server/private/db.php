@@ -47,11 +47,12 @@ function mmw_sync_admin_user(array $config, ?string $loginIp = null): void
     $pdo = mmw_db();
     if ($loginIp !== null) {
         $stmt = $pdo->prepare(
-            'INSERT INTO admin_users (email, password_hash, name, is_active, last_login_at, last_login_ip)
-             VALUES (:email, :password_hash, :name, 1, NOW(), :login_ip)
+            'INSERT INTO admin_users (email, password_hash, name, role, is_active, last_login_at, last_login_ip)
+             VALUES (:email, :password_hash, :name, \'admin\', 1, NOW(), :login_ip)
              ON DUPLICATE KEY UPDATE
                password_hash = VALUES(password_hash),
                name = VALUES(name),
+               role = \'admin\',
                is_active = 1,
                last_login_at = NOW(),
                last_login_ip = VALUES(last_login_ip)'
@@ -66,11 +67,36 @@ function mmw_sync_admin_user(array $config, ?string $loginIp = null): void
     }
 
     $stmt = $pdo->prepare(
-        'INSERT INTO admin_users (email, password_hash, name, is_active)
-         VALUES (:email, :password_hash, :name, 1)
+        'INSERT INTO admin_users (email, password_hash, name, role, is_active)
+         VALUES (:email, :password_hash, :name, \'admin\', 1)
          ON DUPLICATE KEY UPDATE
            password_hash = VALUES(password_hash),
            name = VALUES(name),
+           role = \'admin\',
+           is_active = 1'
+    );
+    $stmt->execute([
+        ':email' => $email,
+        ':password_hash' => $hash,
+        ':name' => $name,
+    ]);
+}
+
+function mmw_sync_staff_user(array $config): void
+{
+    $hash = (string)($config['admin_password_hash'] ?? '');
+    if ($hash === '') {
+        return;
+    }
+    $email = 'staff@mmwnextgen.com';
+    $name = 'Church Staff';
+    $stmt = mmw_db()->prepare(
+        'INSERT INTO admin_users (email, password_hash, name, role, is_active)
+         VALUES (:email, :password_hash, :name, \'staff\', 1)
+         ON DUPLICATE KEY UPDATE
+           password_hash = VALUES(password_hash),
+           name = VALUES(name),
+           role = \'staff\',
            is_active = 1'
     );
     $stmt->execute([

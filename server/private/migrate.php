@@ -17,8 +17,14 @@ try {
         }
     }
 
+    $roleColumn = $pdo->query("SHOW COLUMNS FROM admin_users LIKE 'role'")->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($roleColumn)) {
+        $pdo->exec("ALTER TABLE admin_users ADD COLUMN role ENUM('admin', 'staff') NOT NULL DEFAULT 'admin' AFTER name");
+    }
+
     $config = mmw_config();
     mmw_sync_admin_user($config);
+    mmw_sync_staff_user($config);
 
     $loadSeed = static function (): array {
         $seedFile = __DIR__ . '/seed.json';
@@ -72,6 +78,70 @@ try {
             }
         }
         mmw_store_set_meta('seed_version', '2');
+    }
+
+    if ((string)(mmw_store_get_meta('sample_gallery_removed') ?? '') !== '1') {
+        $removeIds = [
+            'memory_gallery' => array_map(static fn(int $i): string => 'mem-' . $i, range(1, 15)),
+            'children_gallery' => array_map(static fn(int $i): string => 'cm-' . $i, range(1, 20)),
+        ];
+        foreach ($removeIds as $collection => $ids) {
+            foreach ($ids as $id) {
+                mmw_collection_delete($collection, $id);
+            }
+        }
+        mmw_store_set_meta('sample_gallery_removed', '1');
+    }
+
+    if ((string)(mmw_store_get_meta('multi_photo_posts_merged') ?? '') !== '1') {
+        $groups = [];
+        foreach (mmw_collection_all('children_gallery') as $item) {
+            if (!empty($item['images']) && is_array($item['images']) && count($item['images']) > 0) {
+                continue;
+            }
+            $id = (string)($item['id'] ?? '');
+            $title = trim((string)($item['title'] ?? ''));
+            if (preg_match('/^child-mem-(\d+)-(\d+)$/', $id, $idMatch) !== 1) {
+                continue;
+            }
+            if (preg_match('/^(.*\s)\d+$/', $title, $titleMatch) !== 1) {
+                continue;
+            }
+            $batch = $idMatch[1];
+            $index = (int)$idMatch[2];
+            $item['__base_title'] = trim($titleMatch[1]);
+            $groups[$batch][$index] = $item;
+        }
+        foreach ($groups as $items) {
+            if (count($items) < 2) {
+                continue;
+            }
+            ksort($items);
+            $images = [];
+            foreach ($items as $item) {
+                $image = (string)($item['image'] ?? '');
+                if ($image !== '') {
+                    $images[] = $image;
+                }
+            }
+            if (count($images) < 2) {
+                continue;
+            }
+            $primaryIndex = array_key_first($items);
+            $primary = $items[$primaryIndex];
+            $primary['title'] = (string)($primary['__base_title'] ?? $primary['title'] ?? '');
+            unset($primary['__base_title'], $primary['images']);
+            $primary['image'] = $images[0];
+            $primary['images'] = $images;
+            mmw_collection_update('children_gallery', (string)$primary['id'], $primary);
+            foreach ($items as $index => $item) {
+                if ($index === $primaryIndex) {
+                    continue;
+                }
+                mmw_collection_delete('children_gallery', (string)$item['id']);
+            }
+        }
+        mmw_store_set_meta('multi_photo_posts_merged', '1');
     }
 
     fwrite(STDOUT, "Database schema, seed data, and administrator account are ready.\n");

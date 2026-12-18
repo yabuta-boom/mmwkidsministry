@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sundaySchoolHeroImg, ethiopiaKidsLearning, ethiopiaKidsMeals, ethiopiaKidsChoir, christianSchoolImg, ethiopiaKidsClass, africaKidsSchool, childrenLearningClass, kidsReading, schoolKidsSmiling, childrenJoy, notebookWriting, africanChildren } from '../data';
 import { Heart, School, Coins, Target } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useIsDesktop } from '../hooks/useIsDesktop';
-import { MemoryPhotoItem, getMemories, subscribe } from '../memoryStore';
+import { ChildrenMemoryPhoto, getChildrenMemories, getChildrenMemoryImages, subscribeChildrenMemories } from '../childrenGalleryStore';
+import { billboardMonthKey, selectMonthlyBillboard } from '../monthlyBillboard';
 
 interface HeroProps {
   totalRaised: number;
@@ -31,46 +31,50 @@ export default function Hero({
   const isDesktop = useIsDesktop();
   const [currentSlide, setCurrentSlide] = useState(0);
 
-  // The billboard shows OUR Memory Hub photos directly (admin-uploaded memories).
-  // We subscribe to the shared memory store so new uploads appear on the hero instantly.
-  const [hubMemories, setHubMemories] = useState<MemoryPhotoItem[]>(() => getMemories());
+  // The billboard shows only photos from Our Memories (Memory Hub).
+  const [childrenMemories, setChildrenMemories] = useState<ChildrenMemoryPhoto[]>(() => getChildrenMemories());
   useEffect(() => {
-    return subscribe(() => setHubMemories(getMemories()));
+    return subscribeChildrenMemories(() => setChildrenMemories(getChildrenMemories()));
   }, []);
 
-  // Fallback slides are only used while the Memory Hub has no photos at all.
-  const fallbackBillboard = useMemo(
-    () => [
-      { url: ethiopiaKidsLearning, caption: language === 'am' ? 'ለአዲሶች የተዘጋጁ ደብተሮችና እስክሪብቶዎች' : 'Eager Eyes & New Notebooks', category: 'Education' },
-      { url: sundaySchoolHeroImg, caption: language === 'am' ? 'የመጀመሪያ ክፍል የማንበብና የፊደል ትምህርት' : 'First Grade Reading Circle', category: 'Education' },
-      { url: ethiopiaKidsMeals, caption: language === 'am' ? 'የእሁድ በረከት ፕሮቲን የበለፀገ ምሳ' : 'The Sunday High-Protein Feast', category: 'Nutrition' },
-      { url: ethiopiaKidsChoir, caption: language === 'am' ? 'የህፃናት መዘምራን የምስጋናና የደስታ ጊዜ' : 'Unconditional Choir Celebrations', category: 'Worship' },
-      { url: christianSchoolImg, caption: language === 'am' ? 'የክርስቶስ ትምህርት ቤት ግንባታ' : 'Building the Kingdom Academy', category: 'Construction' },
-      { url: ethiopiaKidsClass, caption: language === 'am' ? 'የትምህርት ክፍል ትምህርት' : 'Learning Together in Class', category: 'Education' },
-      { url: africaKidsSchool, caption: language === 'am' ? 'ወደ ትምህርት ቤት በደስታ' : 'Joyful Walk to School', category: 'Education' },
-      { url: childrenLearningClass, caption: language === 'am' ? 'አብረው እየተማሩ' : 'Focused Group Learning', category: 'Education' },
-      { url: kidsReading, caption: language === 'am' ? 'መጻሕፍት በማንበብ' : 'Reading Storybooks', category: 'Education' },
-      { url: schoolKidsSmiling, caption: language === 'am' ? 'ተማሪዎች በፈገግታ' : 'Smiling Students & Teachers', category: 'Community' },
-      { url: childrenJoy, caption: language === 'am' ? 'የልጆች ደስታ' : 'Children Full of Joy', category: 'Community' },
-      { url: notebookWriting, caption: language === 'am' ? 'ጽሑፍ እየጻፉ' : 'Writing Practice', category: 'Education' },
-      { url: africanChildren, caption: language === 'am' ? 'የተስፋ ልጆች' : 'Children of Hope', category: 'Community' },
-    ],
-    [language]
-  );
+  // Refresh the automatic monthly selection when the Ethiopian month rolls over,
+  // even if the page stays open in a browser tab.
+  const [billboardDate, setBillboardDate] = useState(() => new Date());
+  useEffect(() => {
+    const refreshMonth = () => {
+      const now = new Date();
+      setBillboardDate((prev) => (billboardMonthKey(prev) === billboardMonthKey(now) ? prev : now));
+    };
+    const timer = window.setInterval(refreshMonth, 60 * 60 * 1000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshMonth();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
-  // Billboard slides = the admin-selected Memory Hub photos (TV icon in the admin gallery).
-  // When nothing is selected, we fall back to the default memory hub photos so the
-  // billboard never goes blank. Selected photos repeat around and around in the cycle.
+  const billboardCandidates = useMemo(() => {
+    return childrenMemories.flatMap((m) => {
+      if (m.video) return [];
+      return getChildrenMemoryImages(m).map((image, index) => ({
+        id: `memory-${m.id}-${index}`,
+        image,
+        title: m.title,
+        category: m.event || 'Our Memories',
+      }));
+    });
+  }, [childrenMemories]);
+
   const billboardPhotos = useMemo(() => {
-    const selected = hubMemories.filter((m) => m.image && m.billboard);
-    const hubPhotos = selected.length > 0 ? selected : hubMemories.filter((m) => m.image);
-    if (hubPhotos.length === 0) return fallbackBillboard;
-    return hubPhotos.map((m) => ({
+    return selectMonthlyBillboard(billboardCandidates, billboardDate).map((m) => ({
       url: m.image,
       caption: m.title,
       category: m.category,
     }));
-  }, [hubMemories, fallbackBillboard]);
+  }, [billboardCandidates, billboardDate]);
 
   // Keep the active slide valid when memories are added or removed
   useEffect(() => {
@@ -106,7 +110,7 @@ export default function Hero({
 
           {/* Text Content */}
           <motion.div
-            className="lg:col-span-7 space-y-5 sm:space-y-8 text-center lg:text-left order-2 lg:order-1"
+            className={`${billboardPhotos.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12 max-w-3xl'} space-y-5 sm:space-y-8 text-center lg:text-left order-2 lg:order-1`}
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
@@ -210,7 +214,7 @@ export default function Hero({
           </motion.div>
 
           {/* Hero Digital Billboard Visual Block (desktop only - phones get a clean text-first hero) */}
-          {isDesktop && (
+          {isDesktop && billboardPhotos.length > 0 && (
           <motion.div
             className="lg:col-span-5 relative order-1 lg:order-2"
             initial={{ opacity: 0, scale: 0.95 }}

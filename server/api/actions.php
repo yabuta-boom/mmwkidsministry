@@ -25,17 +25,29 @@ $adminActions = [
     'payment_proofs_update', 'payment_proofs_delete', 'payment_proofs_mark_counted',
     'membership_requests_update', 'membership_requests_delete',
     'expenses_add', 'expenses_delete',
-    'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin', 'memory_gallery_toggle_billboard',
-    'children_gallery_add', 'children_gallery_update', 'children_gallery_delete',
+    'finance_income_add', 'finance_income_update', 'finance_income_delete',
+    'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin',
+    'children_gallery_add', 'children_gallery_update', 'children_gallery_batch', 'children_gallery_delete',
     'children_gallery_toggle_pin', 'children_gallery_rename_event',
     'contact_reply', 'admin_message_send', 'messages_delete',
+];
+
+$staffActions = [
+    'prayers_update', 'prayers_delete',
+    'donations_add', 'donations_delete',
+    'payment_proofs_update', 'payment_proofs_delete', 'payment_proofs_mark_counted',
+    'membership_requests_update', 'membership_requests_delete',
 ];
 
 if ($action === '') {
     mmw_json_response(400, ['ok' => false, 'error' => 'Action is required.']);
 }
 if (in_array($action, $adminActions, true)) {
-    mmw_require_admin();
+    if (in_array($action, $staffActions, true)) {
+        mmw_require_admin();
+    } else {
+        mmw_require_admin_role(['admin']);
+    }
 } elseif (!in_array($action, $publicActions, true)) {
     mmw_json_response(400, ['ok' => false, 'error' => 'Unknown action.']);
 }
@@ -112,6 +124,109 @@ function mmw_action_number(array $src, string $key): float
         mmw_json_response(422, ['ok' => false, 'error' => 'A valid amount is required.']);
     }
     return $number;
+}
+
+function mmw_action_finance_income_payload(array $src): array
+{
+    $monthKey = trim((string)($src['monthKey'] ?? ''));
+    if (preg_match('/^\\d{4}-(?:[1-9]|1[0-3])$/', $monthKey) !== 1) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A valid Ethiopian month is required.']);
+    }
+    $title = mmw_action_text($src, 'title', 140, true);
+    $amount = mmw_action_number($src, 'amount');
+    $note = mmw_action_text($src, 'note', 500);
+    return [
+        'monthKey' => $monthKey,
+        'title' => $title,
+        'amount' => $amount,
+        'note' => $note,
+    ];
+}
+
+function mmw_action_children_gallery_batch(array $body): void
+{
+    $photosInput = $body['photos'] ?? null;
+    if (!is_array($photosInput) || count($photosInput) === 0) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'At least one photo is required.']);
+    }
+    if (count($photosInput) > 30) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A memory can include at most 30 photos.']);
+    }
+    $title = mmw_action_text($body, 'title', 160, true);
+    $description = mmw_action_text($body, 'description', 1000, false, 'Sunday school children memory photo.');
+    if ($description === '') {
+        $description = 'Sunday school children memory photo.';
+    }
+    $event = mmw_action_text($body, 'event', 120, false, 'General');
+    if ($event === '') {
+        $event = 'General';
+    }
+    $date = mmw_action_text($body, 'date', 120, false, 'Current Term');
+    if ($date === '') {
+        $date = 'Current Term';
+    }
+    $video = mmw_action_text($body, 'video', 10000000);
+
+    $images = [];
+    foreach ($photosInput as $photo) {
+        if (!is_array($photo)) {
+            mmw_json_response(422, ['ok' => false, 'error' => 'Invalid photo payload.']);
+        }
+        $image = $photo['image'] ?? '';
+        if (!is_string($image) || trim($image) === '') {
+            mmw_json_response(422, ['ok' => false, 'error' => 'Every memory photo needs an image.']);
+        }
+        if (strlen($image) > 12000000) {
+            mmw_json_response(422, ['ok' => false, 'error' => 'A memory photo is too large.']);
+        }
+        $images[] = $image;
+    }
+    $cover = $images[0];
+
+    $existingId = trim((string)($body['existingId'] ?? ''));
+    $existing = null;
+    if ($existingId !== '') {
+        if (!mmw_store_valid_id($existingId)) {
+            mmw_json_response(422, ['ok' => false, 'error' => 'A valid memory id is required.']);
+        }
+        $existing = mmw_collection_find('children_gallery', $existingId);
+        if ($existing === null) {
+            mmw_json_response(404, ['ok' => false, 'error' => 'Memory not found.']);
+        }
+    }
+
+    if ($existing !== null) {
+        $updated = $existing;
+        $updated['title'] = $title;
+        $updated['description'] = $description;
+        $updated['event'] = $event;
+        $updated['date'] = $date;
+        $updated['image'] = $cover;
+        $updated['images'] = $images;
+        if ($video !== '') {
+            $updated['video'] = $video;
+        } else {
+            unset($updated['video']);
+        }
+        $saved = mmw_collection_update('children_gallery', $existingId, $updated);
+        mmw_json_response(200, ['ok' => true, 'id' => $existingId, 'item' => $saved, 'items' => [$saved]]);
+    }
+
+    $baseSort = mmw_collection_max_sort_order('children_gallery');
+    $item = [
+        'id' => 'child-mem-' . bin2hex(random_bytes(6)),
+        'title' => $title,
+        'description' => $description,
+        'event' => $event,
+        'date' => $date,
+        'image' => $cover,
+        'images' => $images,
+    ];
+    if ($video !== '') {
+        $item['video'] = $video;
+    }
+    $saved = mmw_collection_insert('children_gallery', $item, true, $baseSort + 1, true);
+    mmw_json_response(200, ['ok' => true, 'id' => $saved['id'], 'item' => $saved, 'items' => [$saved]]);
 }
 
 function mmw_action_admin_add(string $collection, array $body): void
@@ -308,6 +423,7 @@ try {
                 unset($_SESSION['mmw_member_id'], $_SESSION['mmw_member_last_seen']);
                 $_SESSION['mmw_admin_authenticated'] = true;
                 $_SESSION['mmw_admin_email'] = $adminEmail;
+                $_SESSION['mmw_admin_role'] = 'admin';
                 $_SESSION['mmw_admin_last_seen'] = time();
                 try {
                     mmw_sync_admin_user($config, $_SERVER['REMOTE_ADDR'] ?? null);
@@ -315,6 +431,40 @@ try {
                     error_log('MMW admin database sync failed: ' . $e->getMessage());
                 }
                 mmw_json_response(200, ['ok' => true, 'role' => 'admin', 'email' => $adminEmail]);
+            }
+
+            if (hash_equals('staff@mmwnextgen.com', $email)) {
+                $staffStmt = mmw_db()->prepare(
+                    'SELECT password_hash, role, is_active FROM admin_users WHERE email = :email LIMIT 1'
+                );
+                $staffStmt->execute([':email' => $email]);
+                $staff = $staffStmt->fetch(PDO::FETCH_ASSOC);
+                if (
+                    is_array($staff)
+                    && (int)($staff['is_active'] ?? 0) === 1
+                    && (string)($staff['role'] ?? '') === 'staff'
+                    && password_verify($password, (string)($staff['password_hash'] ?? ''))
+                ) {
+                    mmw_start_session();
+                    session_regenerate_id(true);
+                    unset($_SESSION['mmw_member_id'], $_SESSION['mmw_member_last_seen']);
+                    $_SESSION['mmw_admin_authenticated'] = true;
+                    $_SESSION['mmw_admin_email'] = $email;
+                    $_SESSION['mmw_admin_role'] = 'staff';
+                    $_SESSION['mmw_admin_last_seen'] = time();
+                    try {
+                        $touch = mmw_db()->prepare(
+                            'UPDATE admin_users SET last_login_at = NOW(), last_login_ip = :ip WHERE email = :email'
+                        );
+                        $touch->execute([
+                            ':ip' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+                            ':email' => $email,
+                        ]);
+                    } catch (Throwable $e) {
+                        error_log('MMW staff login update failed: ' . $e->getMessage());
+                    }
+                    mmw_json_response(200, ['ok' => true, 'role' => 'staff', 'email' => $email]);
+                }
             }
 
             $stmt = mmw_db()->prepare('SELECT member_id, password_hash FROM member_accounts WHERE email = :email LIMIT 1');
@@ -331,7 +481,7 @@ try {
             }
             mmw_start_session();
             session_regenerate_id(true);
-            unset($_SESSION['mmw_admin_authenticated'], $_SESSION['mmw_admin_email'], $_SESSION['mmw_admin_last_seen']);
+            unset($_SESSION['mmw_admin_authenticated'], $_SESSION['mmw_admin_email'], $_SESSION['mmw_admin_role'], $_SESSION['mmw_admin_last_seen']);
             $_SESSION['mmw_member_id'] = $memberId;
             $_SESSION['mmw_member_last_seen'] = time();
             try {
@@ -428,18 +578,41 @@ try {
             mmw_action_admin_add('expenses', $body);
         case 'expenses_delete':
             mmw_action_admin_delete('expenses', $body);
+        case 'finance_income_add': {
+            $item = mmw_action_finance_income_payload(mmw_action_item($body));
+            $saved = mmw_collection_insert('finance_income', $item, true, null, false);
+            mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+        }
+        case 'finance_income_update': {
+            $item = mmw_action_finance_income_payload(mmw_action_item($body));
+            $id = (string)($body['item']['id'] ?? '');
+            if (!mmw_store_valid_id($id)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid item id is required.']);
+            }
+            $item['id'] = $id;
+            $saved = mmw_collection_update('finance_income', $id, $item);
+            mmw_json_response(200, ['ok' => true, 'id' => $saved['id']]);
+        }
+        case 'finance_income_delete': {
+            $id = (string)($body['id'] ?? '');
+            if (!mmw_store_valid_id($id)) {
+                mmw_json_response(422, ['ok' => false, 'error' => 'A valid item id is required.']);
+            }
+            $deleted = mmw_collection_delete('finance_income', $id);
+            mmw_json_response(200, ['ok' => true, 'deleted' => $deleted]);
+        }
         case 'memory_gallery_add':
             mmw_action_admin_add('memory_gallery', $body);
         case 'memory_gallery_delete':
             mmw_action_admin_delete('memory_gallery', $body);
         case 'memory_gallery_toggle_pin':
             mmw_action_admin_toggle('memory_gallery', 'pinned', $body);
-        case 'memory_gallery_toggle_billboard':
-            mmw_action_admin_toggle('memory_gallery', 'billboard', $body);
         case 'children_gallery_add':
             mmw_action_admin_add('children_gallery', $body);
         case 'children_gallery_update':
             mmw_action_admin_update('children_gallery', $body);
+        case 'children_gallery_batch':
+            mmw_action_children_gallery_batch($body);
         case 'children_gallery_delete':
             mmw_action_admin_delete('children_gallery', $body);
         case 'children_gallery_toggle_pin':

@@ -295,7 +295,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
     setLoginLoading(true);
     try {
       const result = await loginMember(emailNorm, loginPasswordInput);
-      if (result.ok && result.role === 'admin') {
+      if (result.ok && (result.role === 'admin' || result.role === 'staff')) {
         const adminResult = await onAdminLogin();
         if (!adminResult.ok) {
           setLoginError(true);

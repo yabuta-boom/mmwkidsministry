@@ -14,6 +14,7 @@ function mmw_store_tables(): array
         'expenses' => 'expenses',
         'memory_gallery' => 'memory_gallery',
         'children_gallery' => 'children_gallery',
+        'finance_income' => 'finance_income',
     ];
 }
 
@@ -37,6 +38,7 @@ function mmw_store_id_prefix(string $collection): string
         'expenses' => 'exp',
         'memory_gallery' => 'photo',
         'children_gallery' => 'child-mem',
+        'finance_income' => 'income',
     ];
     return $prefixes[$collection] ?? 'item';
 }
@@ -156,6 +158,53 @@ function mmw_collection_update(string $collection, string $id, array $item): arr
         ':id' => $id,
     ]);
     return $item;
+}
+
+function mmw_collection_get_sort_order(string $collection, string $id): ?int
+{
+    if (!mmw_store_valid_id($id)) {
+        return null;
+    }
+    $table = mmw_store_table($collection);
+    $stmt = mmw_db()->prepare("SELECT sort_order FROM `{$table}` WHERE id = :id LIMIT 1");
+    $stmt->execute([':id' => $id]);
+    $value = $stmt->fetchColumn();
+    return $value === false ? null : (int)$value;
+}
+
+function mmw_collection_shift_sort_orders(string $collection, int $aboveSortOrder, string $exceptId, int $delta): void
+{
+    if ($delta === 0) {
+        return;
+    }
+    $table = mmw_store_table($collection);
+    $stmt = mmw_db()->prepare(
+        "UPDATE `{$table}` SET sort_order = sort_order + :delta WHERE sort_order > :above AND id <> :except_id"
+    );
+    $stmt->execute([
+        ':delta' => $delta,
+        ':above' => $aboveSortOrder,
+        ':except_id' => $exceptId,
+    ]);
+}
+
+function mmw_collection_set_sort_order(string $collection, string $id, int $sortOrder): void
+{
+    if (!mmw_store_valid_id($id)) {
+        throw new InvalidArgumentException('Invalid record id.');
+    }
+    $table = mmw_store_table($collection);
+    $stmt = mmw_db()->prepare("UPDATE `{$table}` SET sort_order = :sort_order WHERE id = :id");
+    $stmt->execute([
+        ':sort_order' => $sortOrder,
+        ':id' => $id,
+    ]);
+}
+
+function mmw_collection_max_sort_order(string $collection): int
+{
+    $table = mmw_store_table($collection);
+    return (int)(mmw_db()->query("SELECT COALESCE(MAX(sort_order), 0) FROM `{$table}`")->fetchColumn() ?: 0);
 }
 
 function mmw_collection_delete(string $collection, string $id): bool

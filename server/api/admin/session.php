@@ -13,4 +13,5 @@ mmw_json_response(200, [
     'ok' => true,
     'authenticated' => true,
     'email' => (string)$_SESSION['mmw_admin_email'],
+    'role' => mmw_admin_role(),
 ]);

@@ -11,6 +11,7 @@ async function readJson(res: Response): Promise<any> {
 export interface AdminSession {
   authenticated: boolean;
   email?: string;
+  role?: 'admin' | 'staff';
 }
 
 export interface AuthResult {
@@ -34,6 +35,7 @@ export async function getAdminSession(): Promise<AdminSession> {
     return {
       authenticated: true,
       email: typeof data.email === 'string' ? data.email : undefined,
+      role: data.role === 'staff' ? 'staff' : 'admin',
     };
   } catch {
     return { authenticated: false };
@@ -87,7 +89,7 @@ export async function sendContactMessage(payload: ContactPayload): Promise<{ ok:
   }
 }
 
-import type { ChildProfile, ContactMessage, Donation, Expense, MemberActivity, MembershipRequest, PaymentProof, PrayerPost, SentMessage } from './types';
+import type { ChildProfile, ContactMessage, Donation, Expense, FinanceIncomeEntry, MemberActivity, MembershipRequest, PaymentProof, PrayerPost, SentMessage } from './types';
 import type { MemoryPhotoItem } from './memoryStore';
 import type { ChildrenMemoryPhoto } from './childrenGalleryStore';
 
@@ -101,16 +103,19 @@ export interface PublicData {
 }
 
 export interface AdminData {
+  role: 'admin' | 'staff';
   children: ChildProfile[];
   prayers: PrayerPost[];
   donations: Donation[];
   payment_proofs: PaymentProof[];
   membership_requests: MembershipRequest[];
   expenses: Expense[];
+  finance_income: FinanceIncomeEntry[];
   memory_gallery: MemoryPhotoItem[];
   children_gallery: ChildrenMemoryPhoto[];
   totalRaised: number;
   donorCount: number;
+  childrenCount: number;
   contact_messages: ContactMessage[];
   member_activity: MemberActivity[];
   sent_messages: SentMessage[];
@@ -124,10 +129,12 @@ export interface ActionResponse {
   count?: number;
   deleted?: boolean;
   value?: boolean;
-  role?: 'admin' | 'member';
+  role?: 'admin' | 'staff' | 'member';
   email?: string;
   member?: MembershipRequest;
   sent?: SentMessage | null;
+  item?: ChildrenMemoryPhoto;
+  items?: ChildrenMemoryPhoto[];
 }
 
 export interface MessageAttachmentPayload {
@@ -187,16 +194,19 @@ export async function fetchAdminData(): Promise<{ ok: boolean; data?: AdminData;
     return {
       ok: true,
       data: {
+        role: data.role === 'staff' ? 'staff' : 'admin',
         children: Array.isArray(data.children) ? data.children : [],
         prayers: Array.isArray(data.prayers) ? data.prayers : [],
         donations: Array.isArray(data.donations) ? data.donations : [],
         payment_proofs: Array.isArray(data.payment_proofs) ? data.payment_proofs : [],
         membership_requests: Array.isArray(data.membership_requests) ? data.membership_requests : [],
         expenses: Array.isArray(data.expenses) ? data.expenses : [],
+        finance_income: Array.isArray(data.finance_income) ? data.finance_income : [],
         memory_gallery: Array.isArray(data.memory_gallery) ? data.memory_gallery : [],
         children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
         totalRaised: Number(data.totalRaised) || 0,
         donorCount: Number(data.donorCount) || 0,
+        childrenCount: Number(data.childrenCount) || 0,
         contact_messages: Array.isArray(data.contact_messages) ? data.contact_messages : [],
         member_activity: Array.isArray(data.member_activity) ? data.member_activity : [],
         sent_messages: Array.isArray(data.sent_messages) ? data.sent_messages : [],

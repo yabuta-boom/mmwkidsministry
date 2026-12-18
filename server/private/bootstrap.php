@@ -153,6 +153,29 @@ function mmw_require_admin(): void
     }
 }
 
+function mmw_admin_role(): string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        mmw_start_session();
+    }
+    if (empty($_SESSION['mmw_admin_authenticated'])) {
+        return '';
+    }
+    return ($_SESSION['mmw_admin_role'] ?? '') === 'staff' ? 'staff' : 'admin';
+}
+
+function mmw_require_admin_role(array $allowedRoles): void
+{
+    mmw_require_admin();
+    $role = mmw_admin_role();
+    if (!in_array($role, $allowedRoles, true)) {
+        mmw_json_response(403, [
+            'ok' => false,
+            'error' => 'You do not have permission for this action.',
+        ]);
+    }
+}
+
 function mmw_clean_header_value(string $value): string
 {
     $value = preg_replace('/[\r\n]+/', ' ', $value) ?? '';

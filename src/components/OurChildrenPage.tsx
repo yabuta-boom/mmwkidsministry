@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight, Film, Play } from 'lucide-react';
+import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight, Film, Play, Image as ImageIcon } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
   ChildrenMemoryPhoto,
   getChildrenMemories,
+  getChildrenMemoryImages,
   orderChildrenMemoriesForDisplay,
   subscribeChildrenMemories,
 } from '../childrenGalleryStore';
@@ -20,6 +21,8 @@ export default function OurChildrenPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<ChildrenMemoryPhoto | null>(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const touchStartX = useRef<number | null>(null);
 
   useLockBodyScroll(!!selectedPhoto);
 
@@ -68,6 +71,16 @@ export default function OurChildrenPage() {
   const selectedIndex = selectedPhoto
     ? filtered.findIndex((m) => m.id === selectedPhoto.id)
     : -1;
+  const selectedImages = useMemo(
+    () => (selectedPhoto ? getChildrenMemoryImages(selectedPhoto) : []),
+    [selectedPhoto]
+  );
+  const safeImageIndex = selectedImages.length > 0 ? Math.min(selectedImageIndex, selectedImages.length - 1) : 0;
+  const currentImage = selectedImages[safeImageIndex] || selectedPhoto?.image || '';
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+  }, [selectedPhoto?.id]);
 
   const stepSelected = (delta: number) => {
     setSelectedPhoto((prev) => {
@@ -78,6 +91,25 @@ export default function OurChildrenPage() {
     });
   };
 
+  const stepImage = (delta: number) => {
+    if (selectedImages.length < 2) return;
+    setSelectedImageIndex((prev) => (prev + delta + selectedImages.length) % selectedImages.length);
+  };
+
+  const handleImageTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleImageTouchEnd = (e: React.TouchEvent) => {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    if (startX === null || selectedImages.length < 2) return;
+    const endX = e.changedTouches[0]?.clientX ?? startX;
+    const delta = endX - startX;
+    if (Math.abs(delta) < 40) return;
+    stepImage(delta < 0 ? 1 : -1);
+  };
+
   useEffect(() => {
     if (!selectedPhoto) return;
     const onKey = (e: KeyboardEvent) => {
@@ -86,16 +118,20 @@ export default function OurChildrenPage() {
         return;
       }
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      if (filtered.length < 2) return;
       e.preventDefault();
+      const delta = e.key === 'ArrowRight' ? 1 : -1;
+      if (selectedImages.length > 1) {
+        setSelectedImageIndex((prev) => (prev + delta + selectedImages.length) % selectedImages.length);
+        return;
+      }
+      if (filtered.length < 2) return;
       const idx = filtered.findIndex((m) => m.id === selectedPhoto.id);
       const base = idx >= 0 ? idx : 0;
-      const delta = e.key === 'ArrowRight' ? 1 : -1;
       setSelectedPhoto(filtered[(base + delta + filtered.length) % filtered.length]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedPhoto, filtered]);
+  }, [selectedPhoto, filtered, selectedImages]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
@@ -214,6 +250,13 @@ export default function OurChildrenPage() {
                         </div>
                       )}
 
+                      {!photo.video && getChildrenMemoryImages(photo).length > 1 && (
+                        <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 backdrop-blur-md">
+                          <ImageIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                          {getChildrenMemoryImages(photo).length}
+                        </div>
+                      )}
+
                       <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 flex items-center gap-1 text-white text-[10px] sm:text-xs font-bold">
                         <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                         {photo.date}
@@ -292,7 +335,11 @@ export default function OurChildrenPage() {
                     <X className="w-5 h-5" aria-hidden="true" />
                   </button>
 
-                  <div className="relative flex items-center justify-center w-full min-h-[240px] bg-slate-950">
+                  <div
+                    className="relative flex items-center justify-center w-full min-h-[240px] bg-slate-950 touch-pan-y"
+                    onTouchStart={handleImageTouchStart}
+                    onTouchEnd={handleImageTouchEnd}
+                  >
                     {selectedPhoto.video ? (
                       <video
                         key={selectedPhoto.id}
@@ -305,16 +352,45 @@ export default function OurChildrenPage() {
                         className="max-h-[70vh] w-auto max-w-full object-contain bg-slate-950"
                       />
                     ) : (
-                      <img
-                        key={selectedPhoto.id}
-                        src={selectedPhoto.image}
-                        alt={selectedPhoto.title}
-                        className="max-h-[70vh] w-full object-contain bg-slate-950"
-                        referrerPolicy="no-referrer"
-                      />
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.img
+                          key={`${selectedPhoto.id}-${safeImageIndex}`}
+                          initial={{ opacity: 0, x: 24 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -24 }}
+                          transition={{ duration: 0.2 }}
+                          src={currentImage}
+                          alt={`${selectedPhoto.title}${selectedImages.length > 1 ? ` - ${safeImageIndex + 1}` : ''}`}
+                          className="max-h-[70vh] w-full max-w-full object-contain bg-slate-950 select-none"
+                          draggable={false}
+                          referrerPolicy="no-referrer"
+                        />
+                      </AnimatePresence>
                     )}
 
-                    {filtered.length > 1 && (
+                    {!selectedPhoto.video && selectedImages.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => stepImage(-1)}
+                          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                          aria-label={language === 'am' ? 'የቀድሞ ፎቶ' : 'Previous photo'}
+                        >
+                          <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepImage(1)}
+                          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/65 hover:bg-slate-950 text-white flex items-center justify-center border border-white/25 shadow-lg z-20"
+                          aria-label={language === 'am' ? 'ቀጣይ ፎቶ' : 'Next photo'}
+                        >
+                          <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                        <span className="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-950/70 text-white text-[11px] font-bold px-3 py-1 rounded-full z-20 tabular-nums">
+                          {safeImageIndex + 1} / {selectedImages.length}
+                        </span>
+                      </>
+                    ) : filtered.length > 1 ? (
                       <>
                         <button
                           type="button"
@@ -336,10 +412,44 @@ export default function OurChildrenPage() {
                           {(selectedIndex >= 0 ? selectedIndex : 0) + 1} / {filtered.length}
                         </span>
                       </>
-                    )}
+                    ) : null}
                   </div>
 
                   <div className="p-5 sm:p-8 space-y-4">
+                    {!selectedPhoto.video && selectedImages.length > 1 && (
+                      <>
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                          {selectedImages.map((image, index) => (
+                            <button
+                              key={`${selectedPhoto.id}-thumb-${index}`}
+                              type="button"
+                              onClick={() => setSelectedImageIndex(index)}
+                              title={`${selectedPhoto.title} ${index + 1}`}
+                              aria-label={`Photo ${index + 1} of ${selectedImages.length}`}
+                              aria-current={index === safeImageIndex}
+                              className={`relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                                index === safeImageIndex
+                                  ? 'border-pink-500 opacity-100'
+                                  : 'border-transparent opacity-55 hover:opacity-100'
+                              }`}
+                            >
+                              <img
+                                src={image}
+                                alt=""
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-[11px] sm:text-xs text-slate-400 font-semibold">
+                          {language === 'am'
+                            ? 'በጣት ወደ ጎን ያንሸራትቱ ወይም ቀስቶቹን ይጠቀሙ።'
+                            : 'Swipe left or right, or use the arrows, to see all photos.'}
+                        </p>
+                      </>
+                    )}
+
                     {filtered.length > 1 && (
                       <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
                         {filtered.map((item) => (

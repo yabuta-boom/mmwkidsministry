@@ -13,30 +13,12 @@ const ethiopiaKidsLearning = kidsLearningLocal;
 const ethiopiaKidsMeals = kidsMealsLocal;
 const ethiopiaKidsChoir = kidsChoirLocal;
 
-// Extra authentic photos for the hero billboard rotation
-const ethiopiaKidsClass = '/images/sample_classroom_learning.jpg';
-const africaKidsSchool = '/images/sample_walk_to_school.jpg';
-const childrenLearningClass = '/images/sample_group_learning.jpg';
-const kidsReading = '/images/sample_reading_storybooks.jpg';
-const schoolKidsSmiling = '/images/sample_smiling_students.jpg';
-const childrenJoy = '/images/sample_happy_children.jpg';
-const notebookWriting = '/images/sample_notebook_writing.jpg';
-const africanChildren = '/images/sample_big_family.jpg';
-
 export { 
   sundaySchoolHeroImg, 
   christianSchoolImg,
   ethiopiaKidsLearning,
   ethiopiaKidsMeals,
   ethiopiaKidsChoir,
-  ethiopiaKidsClass,
-  africaKidsSchool,
-  childrenLearningClass,
-  kidsReading,
-  schoolKidsSmiling,
-  childrenJoy,
-  notebookWriting,
-  africanChildren
 };
 
 // Plus Code for Ethiopia Meshualkiya Full Gospel Believer Local Church, Addis Ababa
