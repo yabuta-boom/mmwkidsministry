@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Heart, School, Coins, Target } from 'lucide-react';
+import { Heart, School, Coins } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useIsDesktop } from '../hooks/useIsDesktop';
 import { ChildrenMemoryPhoto, getChildrenMemories, getChildrenMemoryImages, subscribeChildrenMemories } from '../childrenGalleryStore';
@@ -159,18 +159,6 @@ export default function Hero({
                         sizes="(min-width: 768px) 28rem, 92vw"
                         referrerPolicy="no-referrer"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/10 to-transparent pointer-events-none" aria-hidden="true" />
-                      <div className="absolute top-3 right-3 text-[10px] px-2.5 py-1 bg-slate-950/70 backdrop-blur-md text-white font-bold rounded-full border border-white/20 tabular-nums">
-                        {currentSlide + 1} / {billboardPhotos.length}
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 space-y-1.5 text-left">
-                        <span className="inline-block px-2 py-0.5 text-[9px] rounded-md bg-indigo-500/85 text-white font-extrabold uppercase tracking-widest">
-                          {activePhoto.category}
-                        </span>
-                        <p className="text-white font-bold leading-snug line-clamp-2 drop-shadow text-sm">
-                          {activePhoto.caption}
-                        </p>
-                      </div>
                     </motion.div>
                   </AnimatePresence>
                 </div>
@@ -260,55 +248,8 @@ export default function Hero({
                       sizes="(min-width: 1024px) 40vw, 28rem"
                       referrerPolicy="no-referrer"
                     />
-
-                    {/* Gradient Vignette Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-slate-950/30 pointer-events-none" aria-hidden="true" />
-
-                    {/* Bottom Caption Glassmorphism Box */}
-                    <div className="absolute bottom-4 left-4 right-4 p-4 rounded-2xl text-white bg-slate-900/80 backdrop-blur-md border border-white/15 shadow-xl space-y-3">
-                      <div className="flex gap-1.5 w-full" aria-hidden="true">
-                        {billboardPhotos.map((_, idx) => (
-                          <div key={idx} className="h-1.5 min-w-2 rounded-full bg-white/20 flex-1 overflow-hidden">
-                            {idx === currentSlide && (
-                              <motion.div
-                                className="h-full bg-indigo-500 rounded-full"
-                                initial={{ width: '0%' }}
-                                animate={{ width: '100%' }}
-                                transition={{ duration: 4, ease: 'linear' }}
-                              />
-                            )}
-                            {idx < currentSlide && <div className="h-full bg-indigo-400/80 rounded-full w-full" />}
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 pt-0.5">
-                        <div className="space-y-1 min-w-0 max-w-[80%]">
-                          <span className="inline-block px-2 py-1 text-[10px] rounded-md bg-indigo-500/20 text-indigo-300 font-extrabold uppercase tracking-widest border border-indigo-400/30">
-                            {activePhoto.category}
-                          </span>
-                          <p className="text-white font-bold truncate text-sm sm:text-base">
-                            {activePhoto.caption}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0" aria-hidden="true">
-                          <span className="text-xs text-slate-400 font-mono font-bold block">
-                            {String(currentSlide + 1).padStart(2, '0')} / {String(billboardPhotos.length).padStart(2, '0')}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
                   </motion.div>
                 </AnimatePresence>
-              </div>
-
-              {/* Clean numeric counters sticker */}
-              <div className="absolute top-3 right-3 lg:-top-3 lg:-right-3 z-10 bg-indigo-600 text-white px-4 py-3.5 rounded-2xl shadow-xl flex flex-col items-center justify-center text-center rotate-3 border-2 border-white pointer-events-none" aria-hidden="true">
-                <Target className="w-5 h-5 text-amber-300 mb-1" />
-                <span className="text-xl font-extrabold leading-none">100%</span>
-                <span className="text-[10px] uppercase tracking-wider font-bold mt-1 text-indigo-100">
-                  {language === 'am' ? 'የመንግሥቱ ዓላማ' : 'Kingdom Purpose'}
-                </span>
               </div>
             </div>
           </motion.div>
