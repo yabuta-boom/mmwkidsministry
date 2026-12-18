@@ -1,3 +1,56 @@
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export interface VideoUploadResult {
+  ok: boolean;
+  url?: string;
+  error?: string;
+}
+
+/**
+ * Upload a video file as multipart form data. This keeps large files out of
+ * the JSON payloads and lets the page load only the video metadata until
+ * someone presses play.
+ */
+export function uploadVideoFile(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<VideoUploadResult> {
+  return new Promise((resolve) => {
+    if (!file.type.startsWith('video/') || file.size > MAX_VIDEO_BYTES) {
+      resolve({ ok: false, error: 'Please choose a video under 50 MB.' });
+      return;
+    }
+    const form = new FormData();
+    form.append('file', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/video_upload.php');
+    xhr.withCredentials = true;
+    xhr.responseType = 'json';
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      const data = xhr.response || null;
+      if (xhr.status >= 200 && xhr.status < 300 && data && data.ok === true && typeof data.url === 'string') {
+        resolve({ ok: true, url: data.url });
+      } else {
+        resolve({
+          ok: false,
+          error:
+            (data && typeof data.error === 'string' && data.error) ||
+            'The video upload failed. Please try again.',
+        });
+      }
+    };
+    xhr.onerror = () => resolve({ ok: false, error: 'Network error while uploading the video.' });
+    xhr.onabort = () => resolve({ ok: false, error: 'Video upload cancelled.' });
+    xhr.send(form);
+  });
+}
+
 export function readVideoAsDataUrl(file: File, maxBytes = 5 * 1024 * 1024): Promise<string> {
   return new Promise((resolve) => {
     if (!file.type.startsWith('video/') || file.size > maxBytes) {

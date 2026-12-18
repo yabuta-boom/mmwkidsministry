@@ -64,7 +64,7 @@ export default function SmartImage({
 
   const imgClass = [
     fill
-      ? 'block w-full h-full object-cover'
+      ? 'block w-full h-full object-contain'
       : 'block w-full h-auto object-contain',
     'transition-opacity duration-500',
     loaded ? 'opacity-100' : 'opacity-0',
@@ -77,6 +77,7 @@ export default function SmartImage({
     ...rest,
     alt,
     loading: priority ? 'eager' : 'lazy',
+    fetchPriority: priority ? 'high' : undefined,
     decoding: 'async',
     onLoad: (event) => {
       setLoaded(true);
@@ -89,7 +90,7 @@ export default function SmartImage({
   return (
     <span
       className={`${fill ? 'absolute inset-0 block h-full w-full' : 'relative block w-full'} overflow-hidden ${wrapperClassName}`}
-      style={fill ? undefined : { aspectRatio }}
+      style={fill ? undefined : { aspectRatio: loaded ? undefined : aspectRatio }}
     >
       {placeholder && !loaded && (
         <img

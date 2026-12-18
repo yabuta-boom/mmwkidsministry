@@ -151,29 +151,55 @@ export interface SendAdminMessagePayload {
   contactMessageId?: number;
 }
 
+const PUBLIC_DATA_CACHE_KEY = 'mmw_public_data_v1';
+
+function normalizePublicData(data: any): PublicData {
+  return {
+    children: Array.isArray(data.children) ? data.children : [],
+    prayers: Array.isArray(data.prayers) ? data.prayers : [],
+    memory_gallery: Array.isArray(data.memory_gallery) ? data.memory_gallery : [],
+    children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
+    totalRaised: Number(data.totalRaised) || 0,
+    donorCount: Number(data.donorCount) || 0,
+  };
+}
+
+function cachePublicData(data: PublicData): void {
+  try {
+    window.localStorage.setItem(PUBLIC_DATA_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Private mode or full storage: ignore and use the network copy.
+  }
+}
+
+/** Last saved public data, so repeat visits can paint right away. */
+export function getCachedPublicData(): PublicData | null {
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_DATA_CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.ok === false) return null;
+    return normalizePublicData(data);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPublicData(): Promise<{ ok: boolean; data?: PublicData; error?: string }> {
   try {
     const res = await fetch(`${API_BASE}/api/data.php`, {
       method: 'GET',
       credentials: 'same-origin',
-      cache: 'no-store',
+      cache: 'no-cache',
       headers: { Accept: 'application/json' },
     });
     const data = await readJson(res);
     if (!res.ok || !data || data.ok !== true) {
       return { ok: false, error: data && typeof data.error === 'string' ? data.error : 'Unable to load site data.' };
     }
-    return {
-      ok: true,
-      data: {
-        children: Array.isArray(data.children) ? data.children : [],
-        prayers: Array.isArray(data.prayers) ? data.prayers : [],
-        memory_gallery: Array.isArray(data.memory_gallery) ? data.memory_gallery : [],
-        children_gallery: Array.isArray(data.children_gallery) ? data.children_gallery : [],
-        totalRaised: Number(data.totalRaised) || 0,
-        donorCount: Number(data.donorCount) || 0,
-      },
-    };
+    const normalized = normalizePublicData(data);
+    cachePublicData(normalized);
+    return { ok: true, data: normalized };
   } catch {
     return { ok: false, error: 'Network error while loading site data.' };
   }

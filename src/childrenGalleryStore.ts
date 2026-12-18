@@ -76,11 +76,19 @@ export function getChildrenMemories(): ChildrenMemoryPhoto[] {
 export function orderChildrenMemoriesForDisplay(
   list: ChildrenMemoryPhoto[]
 ): ChildrenMemoryPhoto[] {
-  // Posts arrive sorted by their manual order value (sort_order). New posts
-  // get the highest value, so the default order is newest first. The admin
-  // drag order is the single source of truth, so pinned posts stay in their
-  // placed position instead of jumping to the top.
-  return [...list];
+  // Posts arrive in their saved manual order (sort_order). Pinned posts always
+  // stay at the front. Inside the pinned group and the normal group, the
+  // saved drag order is kept.
+  const pinned: ChildrenMemoryPhoto[] = [];
+  const normal: ChildrenMemoryPhoto[] = [];
+  list.forEach((item) => {
+    if (item.pinned) {
+      pinned.push(item);
+    } else {
+      normal.push(item);
+    }
+  });
+  return [...pinned, ...normal];
 }
 
 export async function reorderChildrenMemoryCards(ids: string[]) {

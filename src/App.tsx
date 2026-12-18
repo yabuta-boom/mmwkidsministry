@@ -18,7 +18,7 @@ const ContactPage = lazy(() => import('./components/ContactPage'));
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, FinanceIncomeEntry, ContactMessage, MemberActivity, SentMessage } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
-import { apiAction, deleteAdminMessage, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
+import { apiAction, deleteAdminMessage, fetchAdminData, fetchPublicData, getAdminSession, getCachedPublicData, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
 import { applyPageSeo } from './seo';
@@ -147,9 +147,12 @@ export default function App() {
     applyPageSeo(activeTab, language);
   }, [activeTab, language]);
 
-  // Load public site data from MySQL.
+  // Load public site data from MySQL. Show the last saved copy first, then
+  // refresh it in the background so repeat visits feel fast.
   useEffect(() => {
     let mounted = true;
+    const cached = getCachedPublicData();
+    if (cached) applyPublicData(cached);
     void fetchPublicData().then((result) => {
       if (!mounted || !result.ok || !result.data) return;
       applyPublicData(result.data);

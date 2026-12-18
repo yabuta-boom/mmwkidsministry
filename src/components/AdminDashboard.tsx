@@ -43,7 +43,7 @@ import {
   jdnToEthiopian,
 } from '../ethiopianCalendar';
 import { CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
-import { readImageAsDataUrl, readVideoAsDataUrl, captureVideoPoster } from '../imageUpload';
+import { readImageAsDataUrl, captureVideoPoster, uploadVideoFile } from '../imageUpload';
 
 interface ChildMemoryImageDraft {
   id: string;
@@ -477,6 +477,7 @@ export default function AdminDashboard({
   const [draggingChildMemoryDraftId, setDraggingChildMemoryDraftId] = useState<string | null>(null);
   const [draggingChildMemoryCardId, setDraggingChildMemoryCardId] = useState<string | null>(null);
   const [memoryOrderDraft, setMemoryOrderDraft] = useState<string[] | null>(null);
+  const [videoUploadPercent, setVideoUploadPercent] = useState<number | null>(null);
   const [savingMemoryOrder, setSavingMemoryOrder] = useState(false);
 
   // Search terms
@@ -1202,6 +1203,10 @@ export default function AdminDashboard({
 
   const handleAddPhotoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (videoUploadPercent !== null) {
+      showFeedback('Please wait until the video upload finishes.');
+      return;
+    }
     if (!newPhotoTitle.trim()) return;
     if (!newPhotoImage) {
       showFeedback(am ? 'እባክዎ ለዚህ ትዝታ መጀመሪያ ፎቶ ይስቀሉ።' : 'Please upload a photo for this memory first.');
@@ -1257,19 +1262,25 @@ export default function AdminDashboard({
 
   const handleMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const video = await readVideoAsDataUrl(file, 5 * 1024 * 1024);
-    if (!video) {
-      showFeedback(am ? 'እባክዎ ከ5 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 5 MB.');
-      e.target.value = '';
+    if (!file.type.startsWith('video/') || file.size > 50 * 1024 * 1024) {
+      showFeedback(am ? 'እባክዎ ከ50 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 50 MB.');
       return;
     }
-    setNewPhotoVideo(video);
+    setVideoUploadPercent(0);
+    const result = await uploadVideoFile(file, (percent) => setVideoUploadPercent(percent));
+    setVideoUploadPercent(null);
+    if (!result.ok || !result.url) {
+      showFeedback(result.error || 'The video upload failed. Please try again.');
+      return;
+    }
+    setNewPhotoVideo(result.url);
     if (!newPhotoImage) {
-      const poster = await captureVideoPoster(video);
+      const poster = await captureVideoPoster(result.url);
       if (poster) setNewPhotoImage(poster);
     }
-    e.target.value = '';
+    showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready.');
   };
 
   const childMemoryEvents = getChildrenMemoryEvents();
@@ -1307,6 +1318,10 @@ export default function AdminDashboard({
 
   const handleAddChildMemorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (videoUploadPercent !== null) {
+      showFeedback('Please wait until the video upload finishes.');
+      return;
+    }
     const title = newChildMemTitle.trim();
     if (!title) {
       showFeedback(am ? 'እባክዎ የትዝታውን ርዕስ ያስገቡ።' : 'Please enter a memory title first.');
@@ -1368,21 +1383,26 @@ export default function AdminDashboard({
 
   const handleChildMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const video = await readVideoAsDataUrl(file, 5 * 1024 * 1024);
-    if (!video) {
-      showFeedback(am ? 'እባክዎ ከ5 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 5 MB.');
-      e.target.value = '';
+    if (!file.type.startsWith('video/') || file.size > 50 * 1024 * 1024) {
+      showFeedback(am ? 'እባክዎ ከ50 ሜባ በታች የሆነ ቪዲዮ ይምረጡ።' : 'Please choose a video under 50 MB.');
       return;
     }
-    setNewChildMemVideo(video);
+    setVideoUploadPercent(0);
+    const result = await uploadVideoFile(file, (percent) => setVideoUploadPercent(percent));
+    setVideoUploadPercent(null);
+    if (!result.ok || !result.url) {
+      showFeedback(result.error || 'The video upload failed. Please try again.');
+      return;
+    }
+    setNewChildMemVideo(result.url);
     if (!newChildMemImages.length) {
-      const poster = await captureVideoPoster(video);
+      const poster = await captureVideoPoster(result.url);
       if (poster) {
         setNewChildMemImages([{ id: `poster-${Date.now()}`, image: poster }]);
       }
     }
-    e.target.value = '';
     showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready. Save to add it to Our Memories.');
   };
 
@@ -1465,15 +1485,24 @@ export default function AdminDashboard({
   allChildMemoryIds.forEach((id) => {
     if (!baseMemoryOrder.includes(id)) baseMemoryOrder.push(id);
   });
-  const childMemoriesById = new Map(childMemories.map((m) => [m.id, m]));
-  const orderedChildMemories = baseMemoryOrder
-    .map((id) => childMemoriesById.get(id))
-    .filter((m): m is ChildrenMemoryPhoto => Boolean(m));
+  const childMemoriesById = new Map<string, ChildrenMemoryPhoto>(
+    childMemories.map((m) => [m.id, m] as [string, ChildrenMemoryPhoto])
+  );
+  const orderedChildMemories = orderChildrenMemoriesForDisplay(
+    baseMemoryOrder
+      .map((id) => childMemoriesById.get(id))
+      .filter((m): m is ChildrenMemoryPhoto => Boolean(m))
+  );
   const childMemoryOrderDirty =
     memoryOrderDraft !== null && baseMemoryOrder.join('|') !== allChildMemoryIds.join('|');
 
   const reorderChildMemoryCard = (sourceId: string, targetId: string) => {
     if (!sourceId || sourceId === targetId) return;
+    const source = childMemoriesById.get(sourceId);
+    const target = childMemoriesById.get(targetId);
+    // Pinned cards always stay at the front, so drag only changes order
+    // inside the pinned group or inside the normal group.
+    if (!source || !target || Boolean(source.pinned) !== Boolean(target.pinned)) return;
     const current = orderedChildMemories.map((m) => m.id);
     const from = current.indexOf(sourceId);
     const to = current.indexOf(targetId);
@@ -1489,6 +1518,9 @@ export default function AdminDashboard({
     const from = current.indexOf(id);
     const to = from + direction;
     if (from < 0 || to < 0 || to >= current.length) return;
+    const moving = orderedChildMemories[from];
+    const neighbor = orderedChildMemories[to];
+    if (Boolean(moving.pinned) !== Boolean(neighbor.pinned)) return;
     const next = [...current];
     [next[from], next[to]] = [next[to], next[from]];
     setMemoryOrderDraft(next);
@@ -2679,7 +2711,7 @@ export default function AdminDashboard({
 
                       <div className="rounded-2xl border border-pink-200 bg-white p-4 space-y-2">
                         <span className="label flex items-center gap-1.5">
-                          <Video className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'ቁመታዊ ቪዲዮ (አማራጭ)' : 'Portrait Video (Optional Upload)'}
+                          <Video className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'ቪዲዮ (አማራጭ)' : 'Video (Optional Upload)'}
                         </span>
                         <div className="flex flex-wrap items-center gap-3">
                           <div className="w-20 aspect-[9/16] rounded-lg overflow-hidden border border-pink-200 bg-slate-900 flex items-center justify-center shrink-0">
@@ -2711,12 +2743,17 @@ export default function AdminDashboard({
                                 {am ? 'አስወግድ' : 'Remove'}
                               </button>
                             )}
+                            {videoUploadPercent !== null && (
+                              <span className="text-xs font-bold text-pink-600 tabular-nums">
+                                {am ? 'ቪዲዮ በመጫን ላይ' : 'Uploading video'}… {videoUploadPercent}%
+                              </span>
+                            )}
                           </div>
                         </div>
                         <p className="text-[11px] text-slate-500 font-medium">
                           {am
-                            ? 'ከ5 ሜባ በታች የሆነ አጭር ቁመታዊ ቪዲዮ (MP4/WebM)። ከብዙ ፎቶዎች ጋር ከተመረጠ ቪዲዮው ከመጀመሪያው ፎቶ ጋር ይቀመጣል። ፎቶ ካልመረጡ የፖስተር ፍሬም በራስ-ሰር ይፈጠራል።'
-                            : 'Short vertical MP4/WebM clip under 5 MB. With multiple photos, the video is saved with the first photo; with no photo, a poster frame is generated automatically.'}
+                            ? 'እስከ 50 ሜባ የሆነ ቪዲዮ (MP4/WebM)። ቪዲዮው የራሱን ቅርጽ ይጠብቃል። ከብዙ ፎቶዎች ጋር ከተመረጠ ቪዲዮው ከመጀመሪያው ፎቶ ጋር ይቀመጣል። ፎቶ ካልመረጡ የፖስተር ፍሬም በራስ-ሰር ይፈጠራል።'
+                            : 'MP4/WebM video up to 50 MB. The video keeps its natural shape. With multiple photos, the video is saved with the first photo; with no photo, a poster frame is generated automatically.'}
                         </p>
                       </div>
 
@@ -2834,8 +2871,8 @@ export default function AdminDashboard({
                   {/* Child Memory Grid — admin can drag cards to reorder */}
                   <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
                     {am
-                      ? 'ካርዶችን ይጎትቱ (ወይም ቀስቶቹን ይጠቀሙ) ቅደም ተከተላቸውን ለመቀየር። «ቅደም ተከተል አስቀምጥ» ይጫኑ — በ«የእኛ ትዝታዎች» ገጽ ላይ በዚሁ ቅደም ተከተል ይታያሉ።'
-                      : 'Drag cards (or use the arrows) to change their order. Press “Save Order” — the Our Memories page will show this order.'}
+                      ? 'ካርዶችን ይጎትቱ (ወይም ቀስቶቹን ይጠቀሙ) ቅደም ተከተላቸውን ለመቀየር። «ቅደም ተከተል አስቀምጥ» ይጫኑ — በ«የእኛ ትዝታዎች» ገጽ ላይ በዚሁ ቅደም ተከተል ይታያሉ። የተሰከሙ ትዝታዎች ሁልጊዜ ከፊት ይቆያሉ።'
+                      : 'Drag cards (or use the arrows) to change their order. Press “Save Order” — the Our Memories page will show this order. Pinned memories always stay at the front.'}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     {filteredChildMemories.map((m) => (
@@ -2899,7 +2936,7 @@ export default function AdminDashboard({
                               muted
                               playsInline
                               preload="metadata"
-                              className="w-full aspect-[9/16] object-cover bg-slate-900"
+                              className="block w-full h-auto max-h-80 object-contain bg-slate-900"
                             />
                           ) : (
                             <img src={m.image} alt={m.title} loading="lazy" decoding="async" className="block w-full h-auto" />
@@ -2923,7 +2960,10 @@ export default function AdminDashboard({
                         <div className="p-3 pt-0 flex flex-wrap justify-between items-center gap-2 border-t border-slate-100">
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => toggleChildrenMemoryPin(m.id)}
+                              onClick={() => {
+                                toggleChildrenMemoryPin(m.id);
+                                setMemoryOrderDraft(null);
+                              }}
                               className={`btn btn-xs min-h-11 ${m.pinned ? 'text-amber-600 bg-amber-50 hover:bg-amber-100' : 'text-slate-500 bg-slate-50 hover:bg-slate-100'}`}
                             >
                               <Pin className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3013,7 +3053,7 @@ export default function AdminDashboard({
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div>
                       <h4 className="text-base font-black text-slate-900">Memory &amp; Photo Gallery Control</h4>
-                      <p className="text-sm text-slate-500">Archive photos and short 9:16 video clips documenting class learning, worship &amp; holy events, and summer camp memories.</p>
+                      <p className="text-sm text-slate-500">Archive photos and video clips documenting class learning, worship &amp; holy events, and summer camp memories.</p>
                       <p className="text-xs text-slate-500 leading-relaxed mt-1">
                         The home-page billboard automatically selects up to 10 photos from the Memory Hub each month. Video memories are excluded, and the selection refreshes automatically when a new month begins.
                       </p>
@@ -3150,8 +3190,13 @@ export default function AdminDashboard({
                                 Remove
                               </button>
                             )}
+                            {videoUploadPercent !== null && (
+                              <span className="text-xs font-bold text-indigo-600 tabular-nums">
+                                Uploading video… {videoUploadPercent}%
+                              </span>
+                            )}
                           </div>
-                          <p className="text-[11px] text-slate-500 font-medium">Short MP4/WebM clips under 5 MB (9:16 portrait works best). A poster frame is generated if no photo is chosen.</p>
+                          <p className="text-[11px] text-slate-500 font-medium">MP4/WebM clips up to 50 MB. A poster frame is generated if no photo is chosen. Videos load only when someone presses play, so the page stays fast.</p>
                         </div>
                       </div>
 

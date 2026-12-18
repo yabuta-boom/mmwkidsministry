@@ -85,7 +85,7 @@ jobs:
             done
           }
           retry rsync -az --delete -e ssh dist/assets/ mmw-deploy:public_html/assets/
-          retry rsync -az -e ssh --exclude=index.html dist/ mmw-deploy:public_html/
+          retry rsync -az -e ssh --exclude=/index.html dist/ mmw-deploy:public_html/
           retry rsync -az -e ssh dist/index.html mmw-deploy:public_html/index.html
           retry rsync -az --delete -e ssh server/api/ mmw-deploy:public_html/api/
           retry rsync -az -e ssh --exclude='.env' --exclude='config.php' --exclude='messages/' server/private/ mmw-deploy:.mmw/

@@ -207,7 +207,7 @@ export default function OurChildrenPage() {
                   onClick={() => setSelectedPhoto(photo)}
                   className="card card-hover overflow-hidden flex flex-col w-full text-left group cursor-pointer break-inside-avoid mb-3 sm:mb-6 lg:mb-8"
                 >
-                  <div className={`relative w-full ${photo.video ? 'aspect-[9/16]' : ''} bg-slate-100 overflow-hidden`}>
+                  <div className="relative w-full bg-slate-100 overflow-hidden">
                     {photo.video ? (
                       <>
                         <video
@@ -217,7 +217,7 @@ export default function OurChildrenPage() {
                           loop
                           playsInline
                           preload="metadata"
-                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none group-hover:scale-105 transition-transform duration-500"
+                          className="block w-full h-auto max-h-[80vh] object-contain bg-slate-900 pointer-events-none"
                         />
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                           <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/65 text-white flex items-center justify-center border border-white/35 shadow-lg">

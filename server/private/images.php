@@ -20,6 +20,15 @@ function mmw_image_cache_dir(): string
     return $dir;
 }
 
+function mmw_video_upload_dir(): string
+{
+    $dir = __DIR__ . '/media/videos';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir;
+}
+
 function mmw_image_guess_mime(string $mime): string
 {
     $mime = strtolower(trim($mime));
