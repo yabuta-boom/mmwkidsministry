@@ -1,5 +1,11 @@
 import { apiAction } from './api';
 
+export interface ChildrenMemoryImageMeta {
+  width: number;
+  height: number;
+  placeholder?: string;
+}
+
 export interface ChildrenMemoryPhoto {
   id: string;
   title: string;
@@ -8,6 +14,7 @@ export interface ChildrenMemoryPhoto {
   date: string;
   image: string;
   images?: string[];
+  imageMeta?: ChildrenMemoryImageMeta[];
   video?: string;
   pinned?: boolean;
 }
@@ -69,11 +76,34 @@ export function getChildrenMemories(): ChildrenMemoryPhoto[] {
 export function orderChildrenMemoriesForDisplay(
   list: ChildrenMemoryPhoto[]
 ): ChildrenMemoryPhoto[] {
-  // The server and cache keep posts in the order chosen by the admin:
-  // first post first. Pinned posts stay above the rest.
-  const pinned = list.filter((item) => item.pinned);
-  const unpinned = list.filter((item) => !item.pinned);
-  return [...pinned, ...unpinned];
+  // Posts arrive sorted by their manual order value (sort_order). New posts
+  // get the highest value, so the default order is newest first. The admin
+  // drag order is the single source of truth, so pinned posts stay in their
+  // placed position instead of jumping to the top.
+  return [...list];
+}
+
+export async function reorderChildrenMemoryCards(ids: string[]) {
+  if (ids.length === 0) return { ok: false, error: 'No memories to reorder.' };
+  const snapshot = cache;
+  const byId = new Map(cache.map((item) => [item.id, item]));
+  const ordered: ChildrenMemoryPhoto[] = [];
+  ids.forEach((id) => {
+    const item = byId.get(id);
+    if (item) {
+      ordered.push(item);
+      byId.delete(id);
+    }
+  });
+  byId.forEach((item) => ordered.push(item));
+  cache = normalize(ordered);
+  emit();
+  const result = await apiAction('children_gallery_reorder', { ids });
+  if (!result.ok) {
+    cache = snapshot;
+    emit();
+  }
+  return result;
 }
 
 export function getChildrenMemoryEvents(): string[] {

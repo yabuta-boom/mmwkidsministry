@@ -8,6 +8,15 @@ mmw_require_method('POST');
 $body = mmw_read_json_body();
 $action = trim((string)($body['action'] ?? ''));
 
+// Any successful action can change public data. Remove the public JSON cache
+// so the next /api/data.php request builds a fresh copy.
+register_shutdown_function(static function (): void {
+    $cacheFile = dirname(__DIR__, 2) . '/.mmw/cache/public_data.json';
+    if (is_file($cacheFile)) {
+        @unlink($cacheFile);
+    }
+});
+
 $publicActions = [
     'prayer_add',
     'prayer_like',
@@ -28,7 +37,7 @@ $adminActions = [
     'finance_income_add', 'finance_income_update', 'finance_income_delete',
     'memory_gallery_add', 'memory_gallery_delete', 'memory_gallery_toggle_pin',
     'children_gallery_add', 'children_gallery_update', 'children_gallery_batch', 'children_gallery_delete',
-    'children_gallery_toggle_pin', 'children_gallery_rename_event',
+    'children_gallery_toggle_pin', 'children_gallery_rename_event', 'children_gallery_reorder',
     'contact_reply', 'admin_message_send', 'messages_delete',
 ];
 
@@ -227,6 +236,67 @@ function mmw_action_children_gallery_batch(array $body): void
     }
     $saved = mmw_collection_insert('children_gallery', $item, true, $baseSort + 1, true);
     mmw_json_response(200, ['ok' => true, 'id' => $saved['id'], 'item' => $saved, 'items' => [$saved]]);
+}
+
+function mmw_action_children_gallery_reorder(array $body): void
+{
+    $idsInput = $body['ids'] ?? null;
+    if (!is_array($idsInput) || count($idsInput) === 0) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'A list of memory ids is required.']);
+    }
+    if (count($idsInput) > 1000) {
+        mmw_json_response(422, ['ok' => false, 'error' => 'Too many memory ids.']);
+    }
+    $ids = [];
+    foreach ($idsInput as $raw) {
+        if (!is_string($raw) || !mmw_store_valid_id($raw)) {
+            mmw_json_response(422, ['ok' => false, 'error' => 'A valid memory id is required.']);
+        }
+        if (!in_array($raw, $ids, true)) {
+            $ids[] = $raw;
+        }
+    }
+
+    $existing = mmw_collection_all('children_gallery');
+    $existingIds = [];
+    foreach ($existing as $item) {
+        $eid = (string)($item['id'] ?? '');
+        if ($eid !== '') {
+            $existingIds[] = $eid;
+        }
+    }
+    $existingSet = array_flip($existingIds);
+    $ordered = [];
+    foreach ($ids as $id) {
+        if (isset($existingSet[$id])) {
+            $ordered[] = $id;
+        }
+    }
+    foreach ($existingIds as $eid) {
+        if (!in_array($eid, $ordered, true)) {
+            $ordered[] = $eid;
+        }
+    }
+    if ($ordered === []) {
+        mmw_json_response(200, ['ok' => true, 'count' => 0]);
+    }
+
+    $pdo = mmw_db();
+    $total = count($ordered);
+    $pdo->beginTransaction();
+    try {
+        // First item in the list gets the highest sort_order so it appears first.
+        foreach ($ordered as $index => $id) {
+            mmw_collection_set_sort_order('children_gallery', $id, $total - $index);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    mmw_json_response(200, ['ok' => true, 'count' => $total]);
 }
 
 function mmw_action_admin_add(string $collection, array $body): void
@@ -617,6 +687,8 @@ try {
             mmw_action_admin_delete('children_gallery', $body);
         case 'children_gallery_toggle_pin':
             mmw_action_admin_toggle('children_gallery', 'pinned', $body);
+        case 'children_gallery_reorder':
+            mmw_action_children_gallery_reorder($body);
         case 'messages_delete': {
             $type = (string)($body['type'] ?? '');
             $id = (int)($body['id'] ?? 0);

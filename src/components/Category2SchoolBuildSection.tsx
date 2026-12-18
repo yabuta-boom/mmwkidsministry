@@ -218,6 +218,8 @@ export default function Category2SchoolBuildSection({
                 <img 
                   src={christianSchoolImg} 
                   alt="Kingdom Academy & Camp Concept" 
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />

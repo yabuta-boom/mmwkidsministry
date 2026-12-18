@@ -6,6 +6,7 @@ export interface BillboardPhoto {
   title: string;
   category: string;
   video?: string;
+  meta?: { width?: number; height?: number; placeholder?: string };
 }
 
 function hashString(value: string): number {

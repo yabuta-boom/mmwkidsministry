@@ -187,7 +187,7 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
 
     if (type === 'sunday_school') {
       return {
-        title: language === 'am' ? 'ምድብ 4፡ የኢትዮጵያ መሿለኪያ የልጆችና የጉርምስና አገልግሎት' : 'Category 4: Kids and Teen Ministry',
+        title: language === 'am' ? 'ምድብ 4፡ የኢትዮጵያ መሿለኪያ የልጆች እና ታዳጊዎች አገልግሎት' : 'Category 4: Kids and Teen Ministry',
         vision: language === 'am'
           ? 'በአዲስ አበባ ከ100 በላይ ህፃናትን በክርስቲያናዊ ትምህርት በመስጠት፣ በትምህርት ቁሳቁሶችና ልብስ በመደገፍ እና የተወሰነ የመንግሥት አካዳሚ በመገንባት ላይ እንገኛለን። እያንዳንዱ ልጅ የክርስቲያናዊ ትምህርት ያግናል፣ የትምህርት ቁሳቁስ ያገኛል፣ የተዘጋጅበት የትምህርት ልብስ ይለበላል፣ እና ትምህርቱ በመንግሥት የተሰጠ አካዳሚ ይሆናል።'
           : 'We support more than 100 children in Addis Ababa with Christian education, school supplies and uniforms, and we run a government-accredited academy. Every child gets Christian teaching, the learning materials they need, a properly prepared school uniform, and an education the government recognises.',
@@ -261,6 +261,8 @@ export default function MoreDetailsPage({ onSelectGoalToDonate }: MoreDetailsPag
                     <img
                       src={cat.image}
                       alt={cat.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
                       referrerPolicy="no-referrer"
                     />

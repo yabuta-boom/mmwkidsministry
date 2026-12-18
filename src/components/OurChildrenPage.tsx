@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight, Film, Play, Image as ImageIcon } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import SmartImage from './SmartImage';
 import {
   ChildrenMemoryPhoto,
   getChildrenMemories,
@@ -198,77 +199,73 @@ export default function OurChildrenPage() {
         {/* Memory Grid */}
         {filtered.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
-
-              <AnimatePresence>
-                {paged.map((photo) => (
-                  <motion.button
-                    key={photo.id}
-                    layout
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    onClick={() => setSelectedPhoto(photo)}
-                    className="card card-hover overflow-hidden flex flex-col text-left group cursor-pointer"
-                  >
-                    <div className={`relative w-full ${photo.video ? 'aspect-[9/16]' : 'aspect-4/3'} bg-slate-100 overflow-hidden`}>
-                      {photo.video ? (
-                        <>
-                          <video
-                            src={photo.video}
-                            poster={photo.image}
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none group-hover:scale-105 transition-transform duration-500"
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                            <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/65 text-white flex items-center justify-center border border-white/35 shadow-lg">
-                              <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white translate-x-0.5" aria-hidden="true" />
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <img
-                          src={photo.image}
-                          alt={photo.title}
-                          className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                          referrerPolicy="no-referrer"
+            {/* Masonry columns keep each photo at its natural uploaded shape. */}
+            <div className="columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-6 lg:gap-8 [column-fill:balance]">
+              {paged.map((photo) => (
+                <button
+                  key={photo.id}
+                  onClick={() => setSelectedPhoto(photo)}
+                  className="card card-hover overflow-hidden flex flex-col w-full text-left group cursor-pointer break-inside-avoid mb-3 sm:mb-6 lg:mb-8"
+                >
+                  <div className={`relative w-full ${photo.video ? 'aspect-[9/16]' : ''} bg-slate-100 overflow-hidden`}>
+                    {photo.video ? (
+                      <>
+                        <video
+                          src={photo.video}
+                          poster={photo.image}
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none group-hover:scale-105 transition-transform duration-500"
                         />
-                      )}
-                      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/70 to-transparent pointer-events-none" aria-hidden="true" />
-
-                      <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-slate-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20 flex items-center gap-1.5">
-                        {photo.video && <Film className="w-3 h-3" aria-hidden="true" />}
-                        {photo.event}
-                      </div>
-
-                      {photo.pinned && (
-                        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-amber-500 text-white w-7 h-7 rounded-full flex items-center justify-center shadow-md">
-                          <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/65 text-white flex items-center justify-center border border-white/35 shadow-lg">
+                            <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white translate-x-0.5" aria-hidden="true" />
+                          </span>
                         </div>
-                      )}
+                      </>
+                    ) : (
+                      <SmartImage
+                        src={photo.image}
+                        alt={photo.title}
+                        meta={photo.imageMeta?.[0]}
+                        sizes="(min-width: 1280px) 300px, (min-width: 1024px) 30vw, 45vw"
+                        className="object-center group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/70 to-transparent pointer-events-none" aria-hidden="true" />
 
-                      {!photo.video && getChildrenMemoryImages(photo).length > 1 && (
-                        <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 backdrop-blur-md">
-                          <ImageIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-                          {getChildrenMemoryImages(photo).length}
-                        </div>
-                      )}
-
-                      <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 flex items-center gap-1 text-white text-[10px] sm:text-xs font-bold">
-                        <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-                        {photo.date}
-                      </div>
+                    <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-slate-950/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20 flex items-center gap-1.5">
+                      {photo.video && <Film className="w-3 h-3" aria-hidden="true" />}
+                      {photo.event}
                     </div>
 
-                    <div className="p-3 sm:p-5 flex-1">
-                      <p className="text-[11px] sm:text-sm text-slate-600 font-medium leading-relaxed line-clamp-2">{photo.description}</p>
+                    {photo.pinned && (
+                      <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-amber-500 text-white w-7 h-7 rounded-full flex items-center justify-center shadow-md">
+                        <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                      </div>
+                    )}
+
+                    {!photo.video && getChildrenMemoryImages(photo).length > 1 && (
+                      <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 backdrop-blur-md">
+                        <ImageIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                        {getChildrenMemoryImages(photo).length}
+                      </div>
+                    )}
+
+                    <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 flex items-center gap-1 text-white text-[10px] sm:text-xs font-bold">
+                      <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                      {photo.date}
                     </div>
-                  </motion.button>
-                ))}
-              </AnimatePresence>
+                  </div>
+
+                  <div className="p-3 sm:p-5 flex-1">
+                    <p className="text-[11px] sm:text-sm text-slate-600 font-medium leading-relaxed line-clamp-2">{photo.description}</p>
+                  </div>
+                </button>
+              ))}
             </div>
 
             {totalPages > 1 && (
@@ -361,7 +358,16 @@ export default function OurChildrenPage() {
                           transition={{ duration: 0.2 }}
                           src={currentImage}
                           alt={`${selectedPhoto.title}${selectedImages.length > 1 ? ` - ${safeImageIndex + 1}` : ''}`}
-                          className="max-h-[70vh] w-full max-w-full object-contain bg-slate-950 select-none"
+                          loading="eager"
+                          decoding="async"
+                          style={{
+                            backgroundImage: selectedPhoto.imageMeta?.[safeImageIndex]?.placeholder
+                              ? `url(${selectedPhoto.imageMeta[safeImageIndex].placeholder})`
+                              : undefined,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                          }}
+                          className="max-h-[70vh] w-auto max-w-full object-contain bg-slate-950 select-none"
                           draggable={false}
                           referrerPolicy="no-referrer"
                         />
@@ -436,6 +442,8 @@ export default function OurChildrenPage() {
                               <img
                                 src={image}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                                 referrerPolicy="no-referrer"
                               />
@@ -469,6 +477,8 @@ export default function OurChildrenPage() {
                             <img
                               src={item.image}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                               referrerPolicy="no-referrer"
                             />

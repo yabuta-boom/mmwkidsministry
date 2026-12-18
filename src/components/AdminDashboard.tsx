@@ -17,6 +17,7 @@ import {
   toggleChildrenMemoryPin,
   renameChildrenMemoryEvent,
   orderChildrenMemoriesForDisplay,
+  reorderChildrenMemoryCards,
 } from '../childrenGalleryStore';
 import {
   ShieldCheck, Settings, Users,
@@ -49,6 +50,16 @@ interface ChildMemoryImageDraft {
   image: string;
   existing?: boolean;
 }
+
+const MEMORY_CROP_RATIOS: { key: string; label: string; labelAm: string; value: number | null }[] = [
+  { key: 'original', label: 'Original', labelAm: 'ዋናው', value: null },
+  { key: '1:1', label: '1:1', labelAm: '1:1', value: 1 },
+  { key: '4:5', label: '4:5', labelAm: '4:5', value: 4 / 5 },
+  { key: '3:4', label: '3:4', labelAm: '3:4', value: 3 / 4 },
+  { key: '4:3', label: '4:3', labelAm: '4:3', value: 4 / 3 },
+  { key: '16:9', label: '16:9', labelAm: '16:9', value: 16 / 9 },
+  { key: '9:16', label: '9:16', labelAm: '9:16', value: 9 / 16 },
+];
 interface AdminDashboardProps {
   isOpen: boolean;
   onClose: () => void;
@@ -417,20 +428,19 @@ export default function AdminDashboard({
   const CROP_VIEW = 260;
   const CROP_OUT = 512;
 
-  // Memory photo adjustment tool — crops to 4:3 so the photo looks exactly
-  // like it will on the Our Memories card before it is uploaded.
+  // Memory photo adjustment tool — lets the admin choose any aspect ratio
+  // (like Instagram) and frame the photo before upload.
   const [memCropSrc, setMemCropSrc] = useState('');
   const [memCropTargetId, setMemCropTargetId] = useState<string | null>(null);
+  const [memCropRatioKey, setMemCropRatioKey] = useState('original');
   const [memCropZoom, setMemCropZoom] = useState(1);
   const [memCropDrag, setMemCropDrag] = useState({ x: 0, y: 0 });
   const [memCropImgSize, setMemCropImgSize] = useState({ w: 1, h: 1 });
   const [memCropDragState, setMemCropDragState] = useState(false);
   const [memCropPointerId, setMemCropPointerId] = useState<number | null>(null);
   const [memCropLastPos, setMemCropLastPos] = useState({ x: 0, y: 0 });
-  const MEM_CROP_W = 320;
-  const MEM_CROP_H = 240;
-  const MEM_CROP_OUT_W = 1024;
-  const MEM_CROP_OUT_H = 768;
+  const MEM_CROP_VIEW = 320;
+  const MEM_CROP_OUT = 1080;
 
   // Memories / Gallery Management State
   const [photos, setPhotos] = useState<MemoryPhotoItem[]>(() => getMemories());
@@ -465,6 +475,9 @@ export default function AdminDashboard({
   const [newChildMemVideo, setNewChildMemVideo] = useState('');
   const [childMemorySearch, setChildMemorySearch] = useState('');
   const [draggingChildMemoryDraftId, setDraggingChildMemoryDraftId] = useState<string | null>(null);
+  const [draggingChildMemoryCardId, setDraggingChildMemoryCardId] = useState<string | null>(null);
+  const [memoryOrderDraft, setMemoryOrderDraft] = useState<string[] | null>(null);
+  const [savingMemoryOrder, setSavingMemoryOrder] = useState(false);
 
   // Search terms
   const [donationSearch, setDonationSearch] = useState('');
@@ -846,13 +859,19 @@ export default function AdminDashboard({
     reader.readAsDataURL(file);
   };
 
+  const memCropRatioOption = MEMORY_CROP_RATIOS.find((option) => option.key === memCropRatioKey) ?? MEMORY_CROP_RATIOS[0];
+  const memCropAspect = memCropRatioOption.value ?? (memCropImgSize.w / memCropImgSize.h);
+  const memCropView = memCropAspect >= 1
+    ? { w: MEM_CROP_VIEW, h: Math.max(1, Math.round(MEM_CROP_VIEW / memCropAspect)) }
+    : { w: Math.max(1, Math.round(MEM_CROP_VIEW * memCropAspect)), h: MEM_CROP_VIEW };
+
   const getMemCropGeom = () => {
-    const fit = Math.max(MEM_CROP_W / memCropImgSize.w, MEM_CROP_H / memCropImgSize.h);
+    const fit = Math.max(memCropView.w / memCropImgSize.w, memCropView.h / memCropImgSize.h);
     const s = fit * memCropZoom;
     const dispW = memCropImgSize.w * s;
     const dispH = memCropImgSize.h * s;
-    const maxDX = Math.max(0, (dispW - MEM_CROP_W) / 2);
-    const maxDY = Math.max(0, (dispH - MEM_CROP_H) / 2);
+    const maxDX = Math.max(0, (dispW - memCropView.w) / 2);
+    const maxDY = Math.max(0, (dispH - memCropView.h) / 2);
     return {
       s,
       dispW,
@@ -868,8 +887,8 @@ export default function AdminDashboard({
     return {
       width: dispW,
       height: dispH,
-      left: (MEM_CROP_W - dispW) / 2 + dx,
-      top: (MEM_CROP_H - dispH) / 2 + dy,
+      left: (memCropView.w - dispW) / 2 + dx,
+      top: (memCropView.h - dispH) / 2 + dy,
     };
   };
 
@@ -900,6 +919,7 @@ export default function AdminDashboard({
 
   const openMemCropForPhoto = (src: string, targetId: string) => {
     setMemCropTargetId(targetId);
+    setMemCropRatioKey('original');
     setMemCropZoom(1);
     setMemCropDrag({ x: 0, y: 0 });
     setMemCropSrc(src);
@@ -908,6 +928,13 @@ export default function AdminDashboard({
   const closeMemCrop = () => {
     setMemCropSrc('');
     setMemCropTargetId(null);
+    setMemCropRatioKey('original');
+    setMemCropZoom(1);
+    setMemCropDrag({ x: 0, y: 0 });
+  };
+
+  const selectMemCropRatio = (key: string) => {
+    setMemCropRatioKey(key);
     setMemCropZoom(1);
     setMemCropDrag({ x: 0, y: 0 });
   };
@@ -916,9 +943,11 @@ export default function AdminDashboard({
     if (!memCropSrc) return;
     const targetId = memCropTargetId;
     const { dispW, dispH, dx, dy } = getMemCropGeom();
+    const outW = memCropAspect >= 1 ? MEM_CROP_OUT : Math.max(1, Math.round(MEM_CROP_OUT * memCropAspect));
+    const outH = memCropAspect >= 1 ? Math.max(1, Math.round(MEM_CROP_OUT / memCropAspect)) : MEM_CROP_OUT;
     const canvas = document.createElement('canvas');
-    canvas.width = MEM_CROP_OUT_W;
-    canvas.height = MEM_CROP_OUT_H;
+    canvas.width = outW;
+    canvas.height = outH;
     const ctx = canvas.getContext('2d');
     const img = new Image();
     const applyCroppedImage = (nextImage: string) => {
@@ -932,12 +961,12 @@ export default function AdminDashboard({
     img.onload = () => {
       if (!ctx) { applyCroppedImage(memCropSrc); return; }
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, MEM_CROP_OUT_W, MEM_CROP_OUT_H);
-      const k = MEM_CROP_OUT_W / MEM_CROP_W;
+      ctx.fillRect(0, 0, outW, outH);
+      const k = outW / memCropView.w;
       ctx.drawImage(
         img,
-        (MEM_CROP_OUT_W - dispW * k) / 2 + dx * k,
-        (MEM_CROP_OUT_H - dispH * k) / 2 + dy * k,
+        (outW - dispW * k) / 2 + dx * k,
+        (outH - dispH * k) / 2 + dy * k,
         dispW * k,
         dispH * k
       );
@@ -1334,6 +1363,7 @@ export default function AdminDashboard({
 
     resetChildMemoryForm();
     setIsAddingChildMemory(false);
+    setMemoryOrderDraft(null);
   };
 
   const handleChildMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1429,18 +1459,65 @@ export default function AdminDashboard({
     );
   };
 
-  const filteredChildMemories = orderChildrenMemoriesForDisplay(
-    childMemories.filter((m) => {
-      const term = (childMemorySearch || '').toLowerCase();
-      if (!term) return true;
-      return (
-        (m.title || '').toLowerCase().includes(term) ||
-        (m.description || '').toLowerCase().includes(term) ||
-        (m.date || '').toLowerCase().includes(term) ||
-        (m.event || '').toLowerCase().includes(term)
-      );
-    })
-  );
+  const orderedChildMemoriesAll = orderChildrenMemoriesForDisplay(childMemories);
+  const allChildMemoryIds = orderedChildMemoriesAll.map((m) => m.id);
+  const baseMemoryOrder = (memoryOrderDraft ?? allChildMemoryIds).filter((id) => allChildMemoryIds.includes(id));
+  allChildMemoryIds.forEach((id) => {
+    if (!baseMemoryOrder.includes(id)) baseMemoryOrder.push(id);
+  });
+  const childMemoriesById = new Map(childMemories.map((m) => [m.id, m]));
+  const orderedChildMemories = baseMemoryOrder
+    .map((id) => childMemoriesById.get(id))
+    .filter((m): m is ChildrenMemoryPhoto => Boolean(m));
+  const childMemoryOrderDirty =
+    memoryOrderDraft !== null && baseMemoryOrder.join('|') !== allChildMemoryIds.join('|');
+
+  const reorderChildMemoryCard = (sourceId: string, targetId: string) => {
+    if (!sourceId || sourceId === targetId) return;
+    const current = orderedChildMemories.map((m) => m.id);
+    const from = current.indexOf(sourceId);
+    const to = current.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    const next = [...current];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setMemoryOrderDraft(next);
+  };
+
+  const moveChildMemoryCard = (id: string, direction: -1 | 1) => {
+    const current = orderedChildMemories.map((m) => m.id);
+    const from = current.indexOf(id);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= current.length) return;
+    const next = [...current];
+    [next[from], next[to]] = [next[to], next[from]];
+    setMemoryOrderDraft(next);
+  };
+
+  const saveChildMemoryOrder = async () => {
+    if (!memoryOrderDraft || savingMemoryOrder) return;
+    setSavingMemoryOrder(true);
+    const ids = orderedChildMemories.map((m) => m.id);
+    const result = await reorderChildrenMemoryCards(ids);
+    setSavingMemoryOrder(false);
+    if (!result.ok) {
+      showFeedback(result.error || (am ? 'ቅደም ተከተሉን ማስቀመጥ አልተቻለም።' : 'Could not save the new order. Please try again.'));
+      return;
+    }
+    setMemoryOrderDraft(null);
+    showFeedback(am ? 'የትዝታዎች ቅደም ተከተል ተቀምጧል!' : 'Memory order saved! The Our Memories page now shows this order.');
+  };
+
+  const filteredChildMemories = orderedChildMemories.filter((m) => {
+    const term = (childMemorySearch || '').toLowerCase();
+    if (!term) return true;
+    return (
+      (m.title || '').toLowerCase().includes(term) ||
+      (m.description || '').toLowerCase().includes(term) ||
+      (m.date || '').toLowerCase().includes(term) ||
+      (m.event || '').toLowerCase().includes(term)
+    );
+  });
 
   const filteredDonations = (donations || []).filter(d => {
     if (!d) return false;
@@ -2337,18 +2414,32 @@ export default function AdminDashboard({
                         />
                       </div>
 
-                      <button
-                        onClick={() => {
-                          setIsAddingChildMemory(!isAddingChildMemory);
-                          resetChildMemoryForm();
-                        }}
-                        className="btn btn-pink w-full sm:w-auto sm:ml-auto"
-                      >
-                        <Plus className="w-4 h-4" aria-hidden="true" />
-                        {isAddingChildMemory
-                          ? (am ? 'ቅጹን ሰርዝ' : 'Cancel Form')
-                          : (am ? 'አዲስ ትዝታ ጨምር' : 'Add Memory')}
-                      </button>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:ml-auto w-full sm:w-auto">
+                        <button
+                          type="button"
+                          onClick={saveChildMemoryOrder}
+                          disabled={!childMemoryOrderDirty || savingMemoryOrder}
+                          className="btn btn-secondary w-full sm:w-auto disabled:opacity-50"
+                          title={am ? 'የትዝታ ካርዶችን ቅደም ተከተል ያስቀምጡ' : 'Save the new memory card order to the database'}
+                        >
+                          <Save className="w-4 h-4" aria-hidden="true" />
+                          {savingMemoryOrder
+                            ? (am ? 'በማስቀመጥ ላይ...' : 'Saving...')
+                            : (am ? 'ቅደም ተከተል አስቀምጥ' : 'Save Order')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsAddingChildMemory(!isAddingChildMemory);
+                            resetChildMemoryForm();
+                          }}
+                          className="btn btn-pink w-full sm:w-auto"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          {isAddingChildMemory
+                            ? (am ? 'ቅጹን ሰርዝ' : 'Cancel Form')
+                            : (am ? 'አዲስ ትዝታ ጨምር' : 'Add Memory')}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -2478,11 +2569,11 @@ export default function AdminDashboard({
                                 onDragEnd={() => setDraggingChildMemoryDraftId(null)}
                                 className={`relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100 cursor-grab active:cursor-grabbing transition-opacity ${draggingChildMemoryDraftId === item.id ? 'opacity-50' : ''}`}
                               >
-                                <div className="relative aspect-4/3">
+                                <div className="relative bg-slate-900">
                                   <img
                                     src={item.image}
                                     alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
-                                    className="w-full h-full object-cover"
+                                    className="block w-full h-auto"
                                     draggable={false}
                                   />
                                   <button
@@ -2579,10 +2670,10 @@ export default function AdminDashboard({
                           {editingChildMemoryId
                             ? (am
                               ? 'ተጨማሪ ፎቶዎችን መምረጥ፣ ማስወገድ ወይም ቅደም ተከተላቸውን መቀየር ይችላሉ። ሁሉም ፎቶዎች በዚህ አንድ ትዝታ ውስጥ ይቀመጣሉ። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
-                              : 'You can add, remove, or reorder photos while editing. All photos stay together in this one memory post. Press “Adjust” to frame any photo in 4:3.')
+                              : 'You can add, remove, or reorder photos while editing. All photos stay together in this one memory post. Press “Adjust” to choose the shape and crop any photo.')
                             : (am
-                              ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ሁሉም በአንድ ትዝታ ውስጥ ይቀመጣሉ፤ ጎብኚዎች በስላይድ ያያሉ። «አስተካክል» በመጫን ቅርጹን ያስተካክሉ።'
-                              : 'Select several photos at once. They are saved together in one memory post, and visitors can slide or swipe through them. Tap “Adjust” to frame any photo in 4:3.')}
+                              ? 'ብዙ ፎቶዎችን በአንድ ጊዜ ይምረጡ። ሁሉም በአንድ ትዝታ ውስጥ ይቀመጣሉ፤ ጎብኚዎች በስላይድ ያያሉ። «አስተካክል» በመጫን ቅርጹን ይምረጡ እና ፎቶውን ያስተካክሩ።'
+                              : 'Select several photos at once. They are saved together in one memory post, and visitors can slide or swipe through them. Tap “Adjust” to choose the shape and crop any photo.')}
                         </p>
                       </div>
 
@@ -2640,10 +2731,10 @@ export default function AdminDashboard({
                     </form>
                   )}
 
-                  {/* Memory photo adjustment (4:3 preview matching the main page) */}
+                  {/* Memory photo adjustment (aspect ratio preview matching the main page) */}
                   {memCropSrc && (
                     <div className="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
-                      <div className="bg-white rounded-3xl w-full max-w-md p-4 sm:p-5 space-y-4 shadow-2xl">
+                      <div className="bg-white rounded-3xl w-full max-w-md p-4 sm:p-5 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-black text-slate-900">
@@ -2651,8 +2742,8 @@ export default function AdminDashboard({
                             </p>
                             <p className="text-xs text-slate-500 font-medium">
                               {am
-                                ? 'ይጎትቱ እና ያስፋፉ — በመነሻ ገጹ ላይ እንደሚታየው 4:3 ቅርጽ።'
-                                : 'Drag to move and zoom to fit — 4:3, exactly as it appears on the Our Memories page.'}
+                                ? 'ይጎትቱ እና ያስፋፉ። የፈለጉትን ቅርጽ ይምረጡ — ፎቶው በትዝታ ገጹ ላይ በዚህ ቅርጽ ይታያል።'
+                                : 'Drag to move and zoom. Choose the shape you want — the photo keeps this shape on the Memories page.'}
                             </p>
                           </div>
                           <button
@@ -2665,21 +2756,47 @@ export default function AdminDashboard({
                           </button>
                         </div>
 
-                        <div
-                          className="relative w-full aspect-4/3 overflow-hidden rounded-2xl bg-slate-900 touch-none cursor-move select-none"
-                          onPointerDown={startMemCropDrag}
-                          onPointerMove={moveMemCropDrag}
-                          onPointerUp={endMemCropDrag}
-                          onPointerCancel={endMemCropDrag}
-                        >
-                          <img
-                            src={memCropSrc}
-                            alt=""
-                            draggable={false}
-                            className="absolute max-w-none select-none pointer-events-none"
-                            style={getMemCropStyle()}
-                          />
-                          <div className="absolute inset-0 ring-1 ring-inset ring-white/20 rounded-2xl pointer-events-none" aria-hidden="true" />
+                        <div>
+                          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            {am ? 'የፎቶ ቅርጽ' : 'Aspect Ratio'}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {MEMORY_CROP_RATIOS.map((option) => (
+                              <button
+                                key={option.key}
+                                type="button"
+                                onClick={() => selectMemCropRatio(option.key)}
+                                aria-pressed={memCropRatioKey === option.key}
+                                className={`min-h-9 rounded-full px-3 text-xs font-bold border transition-colors ${
+                                  memCropRatioKey === option.key
+                                    ? 'bg-pink-600 text-white border-pink-600'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-pink-50 hover:border-pink-200'
+                                }`}
+                              >
+                                {am ? option.labelAm : option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex justify-center">
+                          <div
+                            className="relative overflow-hidden rounded-2xl bg-slate-900 touch-none cursor-move select-none"
+                            style={{ width: memCropView.w, height: memCropView.h }}
+                            onPointerDown={startMemCropDrag}
+                            onPointerMove={moveMemCropDrag}
+                            onPointerUp={endMemCropDrag}
+                            onPointerCancel={endMemCropDrag}
+                          >
+                            <img
+                              src={memCropSrc}
+                              alt=""
+                              draggable={false}
+                              className="absolute max-w-none select-none pointer-events-none"
+                              style={getMemCropStyle()}
+                            />
+                            <div className="absolute inset-0 ring-1 ring-inset ring-white/20 rounded-2xl pointer-events-none" aria-hidden="true" />
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -2714,10 +2831,65 @@ export default function AdminDashboard({
                     </div>
                   )}
 
-                  {/* Child Memory Grid */}
+                  {/* Child Memory Grid — admin can drag cards to reorder */}
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
+                    {am
+                      ? 'ካርዶችን ይጎትቱ (ወይም ቀስቶቹን ይጠቀሙ) ቅደም ተከተላቸውን ለመቀየር። «ቅደም ተከተል አስቀምጥ» ይጫኑ — በ«የእኛ ትዝታዎች» ገጽ ላይ በዚሁ ቅደም ተከተል ይታያሉ።'
+                      : 'Drag cards (or use the arrows) to change their order. Press “Save Order” — the Our Memories page will show this order.'}
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     {filteredChildMemories.map((m) => (
-                      <div key={m.id} className="card overflow-hidden flex flex-col justify-between">
+                      <div
+                        key={m.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingChildMemoryCardId(m.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', m.id);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const sourceId = e.dataTransfer.getData('text/plain') || draggingChildMemoryCardId || '';
+                          reorderChildMemoryCard(sourceId, m.id);
+                          setDraggingChildMemoryCardId(null);
+                        }}
+                        onDragEnd={() => setDraggingChildMemoryCardId(null)}
+                        className={`card overflow-hidden flex flex-col justify-between transition-all ${
+                          draggingChildMemoryCardId === m.id ? 'opacity-40 scale-[0.98]' : ''
+                        } ${draggingChildMemoryCardId && draggingChildMemoryCardId !== m.id ? 'ring-1 ring-pink-200' : ''}`}
+                      >
+                        <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50 px-2 py-1.5 select-none cursor-grab active:cursor-grabbing">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            <GripVertical className="w-3 h-3" aria-hidden="true" />
+                            {am ? 'ይጎትቱ' : 'Drag to reorder'}
+                          </span>
+                          <span className="ml-auto inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => moveChildMemoryCard(m.id, -1)}
+                              disabled={orderedChildMemories[0]?.id === m.id}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+                              aria-label={am ? 'ቀድሞ አድርግ' : 'Move earlier'}
+                              title={am ? 'ቀድሞ አድርግ' : 'Move earlier'}
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveChildMemoryCard(m.id, 1)}
+                              disabled={orderedChildMemories[orderedChildMemories.length - 1]?.id === m.id}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+                              aria-label={am ? 'ወደኋላ አድርግ' : 'Move later'}
+                              title={am ? 'ወደኋላ አድርግ' : 'Move later'}
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </span>
+                        </div>
                         <div className="relative bg-slate-900">
                           {m.video ? (
                             <video
@@ -2730,7 +2902,7 @@ export default function AdminDashboard({
                               className="w-full aspect-[9/16] object-cover bg-slate-900"
                             />
                           ) : (
-                            <img src={m.image} alt={m.title} className="w-full aspect-4/3 object-cover" />
+                            <img src={m.image} alt={m.title} loading="lazy" decoding="async" className="block w-full h-auto" />
                           )}
                           <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
                             {m.video && <Video className="w-3 h-3" aria-hidden="true" />}
@@ -2768,6 +2940,7 @@ export default function AdminDashboard({
                             onClick={() => {
                               if (confirm(am ? 'ይህን የትዝታ ፎቶ ያጥፉ?' : 'Delete this memory photo?')) {
                                 removeChildrenMemory(m.id);
+                                setMemoryOrderDraft(null);
                               }
                             }}
                             className="btn btn-xs min-h-11 text-red-600 bg-red-50 hover:bg-red-100"

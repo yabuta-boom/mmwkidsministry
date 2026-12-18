@@ -95,7 +95,9 @@ export function readImageAsDataUrl(file: File, maxDim = 1800, quality = 0.86): P
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          // Prefer WebP when the browser can encode it; fall back to JPEG.
+          const webp = canvas.toDataURL('image/webp', quality);
+          resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality));
         } catch {
           resolve(src);
         }

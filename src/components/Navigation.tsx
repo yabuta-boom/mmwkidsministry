@@ -57,7 +57,7 @@ export default function Navigation({
             aria-label="Go to homepage"
           >
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl overflow-hidden ring-1 ring-slate-200 shadow-md shadow-slate-900/10 bg-white transition-transform group-hover:scale-105 shrink-0">
-              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
             <div className="min-w-0 max-w-[118px] sm:max-w-[260px] lg:max-w-[320px]">
               <span className="sm:hidden block text-xs font-extrabold text-slate-900 tracking-tight uppercase leading-tight truncate">{t('nav.brand_short')}</span>

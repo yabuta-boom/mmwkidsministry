@@ -106,13 +106,13 @@ export default function Category1ChildrenSection({
         {/* Visual Community Gallery Banner */}
         <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="rounded-3xl overflow-hidden border border-slate-100 shadow-2xs aspect-4/3">
-            <img src={ethiopiaKidsMeals} alt="Children Meals" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            <img src={ethiopiaKidsMeals} alt="Children Meals" loading="lazy" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
           </div>
           <div className="rounded-3xl overflow-hidden border border-slate-100 shadow-2xs aspect-4/3">
-            <img src={ethiopiaKidsLearning} alt="Children Learning" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            <img src={ethiopiaKidsLearning} alt="Children Learning" loading="lazy" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
           </div>
           <div className="rounded-3xl overflow-hidden border border-slate-100 shadow-2xs aspect-4/3">
-            <img src={ethiopiaKidsChoir} alt="Children Choir" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            <img src={ethiopiaKidsChoir} alt="Children Choir" loading="lazy" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
           </div>
         </div>
 

@@ -15,14 +15,30 @@ const OurChildrenPage = lazy(() => import('./components/OurChildrenPage'));
 const MoreDetailsPage = lazy(() => import('./components/MoreDetailsPage'));
 const ContactPage = lazy(() => import('./components/ContactPage'));
 
-import { INITIAL_CHILDREN, INITIAL_PRAYERS, INITIAL_DONATIONS, INITIAL_MEMBERSHIP_REQUESTS } from './data';
-import { INITIAL_PAYMENT_PROOFS, INITIAL_EXPENSES } from './sampleSeed';
 import { Donation, PrayerPost, ChildProfile, GoalType, MemberUser, PaymentProof, MembershipRequest, Expense, FinanceIncomeEntry, ContactMessage, MemberActivity, SentMessage } from './types';
 import { useLanguage } from './LanguageContext';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { apiAction, deleteAdminMessage, fetchAdminData, fetchPublicData, getAdminSession, logoutAdmin, sendAdminMessage, type AdminData, type PublicData, type SendAdminMessagePayload } from './api';
 import { hydrateMemories } from './memoryStore';
 import { hydrateChildrenMemories } from './childrenGalleryStore';
+import { applyPageSeo } from './seo';
+
+const TAB_PATHS: Record<ActiveTab, string> = {
+  home: '/',
+  children: '/children',
+  more_details: '/more_details',
+  contact: '/contact',
+  trust: '/trust',
+};
+
+function tabFromPath(pathname: string): ActiveTab {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean === '/children') return 'children';
+  if (clean === '/more_details' || clean === '/more-details' || clean === '/projects') return 'more_details';
+  if (clean === '/contact' || clean === '/contact-us') return 'contact';
+  if (clean === '/trust' || clean === '/trust-governance') return 'trust';
+  return 'home';
+}
 
 function SuspenseLoader({ modal = false }: { modal?: boolean }) {
   return (
@@ -42,17 +58,15 @@ export default function App() {
   // --- STATE ---
   const { language } = useLanguage();
   const isDesktop = useIsDesktop();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
-  const [totalRaised, setTotalRaised] = useState<number>(
-    43250 - INITIAL_EXPENSES.reduce((sum, exp) => sum + exp.amount, 0)
-  );
-  const [donorCount, setDonorCount] = useState<number>(142);
-  const [childrenList, setChildrenList] = useState<ChildProfile[]>(INITIAL_CHILDREN);
-  const [prayers, setPrayers] = useState<PrayerPost[]>(INITIAL_PRAYERS);
-  const [donations, setDonations] = useState<Donation[]>(INITIAL_DONATIONS);
-  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>(INITIAL_PAYMENT_PROOFS);
-  const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>(INITIAL_MEMBERSHIP_REQUESTS);
-  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => tabFromPath(window.location.pathname));
+  const [totalRaised, setTotalRaised] = useState<number>(0);
+  const [donorCount, setDonorCount] = useState<number>(0);
+  const [childrenList, setChildrenList] = useState<ChildProfile[]>([]);
+  const [prayers, setPrayers] = useState<PrayerPost[]>([]);
+  const [donations, setDonations] = useState<Donation[]>([]);
+  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([]);
+  const [membershipRequests, setMembershipRequests] = useState<MembershipRequest[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [financeIncome, setFinanceIncome] = useState<FinanceIncomeEntry[]>([]);
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
   const [memberActivity, setMemberActivity] = useState<MemberActivity[]>([]);
@@ -107,6 +121,31 @@ export default function App() {
     applyAdminData(result.data);
     return true;
   };
+
+  const navigateTab = (tab: ActiveTab, replace = false) => {
+    setActiveTab(tab);
+    const path = TAB_PATHS[tab];
+    if (window.location.pathname !== path) {
+      if (replace) {
+        window.history.replaceState({ tab }, '', path);
+      } else {
+        window.history.pushState({ tab }, '', path);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Keep the page in sync with browser back and forward buttons.
+  useEffect(() => {
+    const onPopState = () => setActiveTab(tabFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Update the page title and search description for each tab and language.
+  useEffect(() => {
+    applyPageSeo(activeTab, language);
+  }, [activeTab, language]);
 
   // Load public site data from MySQL.
   useEffect(() => {
@@ -518,7 +557,7 @@ export default function App() {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     } else {
-      setActiveTab('home');
+      navigateTab('home');
       setTimeout(() => {
         document.getElementById('donate')?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
@@ -531,7 +570,7 @@ export default function App() {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     } else {
-      setActiveTab('home');
+      navigateTab('home');
       setTimeout(() => {
         document.getElementById('donate')?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
@@ -552,7 +591,7 @@ export default function App() {
       {/* Floating Header */}
       <Navigation
         activeTab={activeTab}
-        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectTab={(tab) => navigateTab(tab)}
         totalRaised={totalRaised}
         onNavigateToDonate={scrollToDonate}
         onOpenMembership={() => setIsMembershipOpen(true)}
@@ -571,10 +610,10 @@ export default function App() {
               totalTarget={90000}
               donorCount={donorCount}
               onNavigateToDonate={scrollToDonate}
-              onNavigateToChildren={() => setActiveTab('children')}
-              onNavigateToSchoolBuild={() => setActiveTab('more_details')}
-              onNavigateToRenovation={() => setActiveTab('more_details')}
-              onNavigateToTrust={() => setActiveTab('trust')}
+              onNavigateToChildren={() => navigateTab('children')}
+              onNavigateToSchoolBuild={() => navigateTab('more_details')}
+              onNavigateToRenovation={() => navigateTab('more_details')}
+              onNavigateToTrust={() => navigateTab('trust')}
             />
 
 
@@ -610,7 +649,7 @@ export default function App() {
         {/* TAB 6: MINISTRY ACCOUNTABILITY & TRUST PAGE */}
         {activeTab === 'trust' && (
           <Suspense fallback={<SuspenseLoader />}>
-            <TrustGovernanceSection onNavigateHome={() => setActiveTab('home')} />
+            <TrustGovernanceSection onNavigateHome={() => navigateTab('home')} />
           </Suspense>
         )}
 
@@ -652,22 +691,24 @@ export default function App() {
       {/* Footer */}
       <Footer
         onNavigateToDonate={scrollToDonate}
-        onNavigateToChildren={() => setActiveTab('children')}
-        onNavigateToSchoolBuild={() => setActiveTab('school_build')}
-        onNavigateToRenovation={() => setActiveTab('renovation')}
-        onNavigateToTrust={() => setActiveTab('trust')}
+        onNavigateToChildren={() => navigateTab('children')}
+        onNavigateToSchoolBuild={() => navigateTab('more_details')}
+        onNavigateToRenovation={() => navigateTab('more_details')}
+        onNavigateToTrust={() => navigateTab('trust')}
       />
 
-      {/* Membership Portal Modal */}
-      <Suspense fallback={<SuspenseLoader modal />}>
-        <MembershipPortal
-          isOpen={isMembershipOpen}
-          onClose={() => setIsMembershipOpen(false)}
-          onAdminLogin={handleAdminLogin}
-          onSubmitRequest={handleAddMembershipRequest}
-          onMemberRequestUpdated={handleMemberRequestUpdated}
-        />
-      </Suspense>
+      {/* Membership Portal Modal — loaded only when opened */}
+      {isMembershipOpen && (
+        <Suspense fallback={<SuspenseLoader modal />}>
+          <MembershipPortal
+            isOpen={isMembershipOpen}
+            onClose={() => setIsMembershipOpen(false)}
+            onAdminLogin={handleAdminLogin}
+            onSubmitRequest={handleAddMembershipRequest}
+            onMemberRequestUpdated={handleMemberRequestUpdated}
+          />
+        </Suspense>
+      )}
 
       {/* Floating Language Switcher (bottom-right corner) */}
       <FloatingLanguageButton />
@@ -715,7 +756,7 @@ export default function App() {
           onRefreshAdminData={loadAdminData}
           onNavigateTab={(tab) => {
             setIsAdminOpen(false);
-            setActiveTab(tab as any);
+            navigateTab(tab as ActiveTab);
           }}
         />
         )}

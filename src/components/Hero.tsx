@@ -5,6 +5,7 @@ import { useLanguage } from '../LanguageContext';
 import { useIsDesktop } from '../hooks/useIsDesktop';
 import { ChildrenMemoryPhoto, getChildrenMemories, getChildrenMemoryImages, subscribeChildrenMemories } from '../childrenGalleryStore';
 import { billboardMonthKey, selectMonthlyBillboard } from '../monthlyBillboard';
+import SmartImage from './SmartImage';
 
 interface HeroProps {
   totalRaised: number;
@@ -64,6 +65,7 @@ export default function Hero({
         image,
         title: m.title,
         category: m.event || 'Our Memories',
+        meta: m.imageMeta?.[index],
       }));
     });
   }, [childrenMemories]);
@@ -73,6 +75,7 @@ export default function Hero({
       url: m.image,
       caption: m.title,
       category: m.category,
+      meta: m.meta,
     }));
   }, [billboardCandidates, billboardDate]);
 
@@ -133,17 +136,24 @@ export default function Hero({
             {!isDesktop && billboardPhotos.length > 0 && (
               <div className="relative mx-auto w-full max-w-md rounded-3xl overflow-hidden border-2 border-slate-900 shadow-xl bg-slate-950 aspect-[16/10]">
                 <AnimatePresence mode="wait">
-                  <motion.img
+                  <motion.div
                     key={`mobile-${currentSlide}`}
-                    src={billboardPhotos[currentSlide].url}
-                    alt={billboardPhotos[currentSlide].caption}
                     initial={{ opacity: 0, scale: 1.05 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.98 }}
                     transition={{ duration: 0.6, ease: 'easeOut' }}
-                    className="w-full h-full object-cover absolute inset-0"
-                    referrerPolicy="no-referrer"
-                  />
+                    className="absolute inset-0"
+                  >
+                    <SmartImage
+                      src={billboardPhotos[currentSlide].url}
+                      alt={billboardPhotos[currentSlide].caption}
+                      meta={billboardPhotos[currentSlide].meta}
+                      fill
+                      priority={currentSlide === 0}
+                      sizes="(min-width: 768px) 28rem, 92vw"
+                      referrerPolicy="no-referrer"
+                    />
+                  </motion.div>
                 </AnimatePresence>
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/10 to-transparent pointer-events-none" aria-hidden="true" />
                 <div className="absolute top-3 right-3 bg-slate-950/70 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/20 tabular-nums">
@@ -223,17 +233,24 @@ export default function Hero({
           >
             <div className="relative mx-auto max-w-md lg:max-w-none rounded-[32px] overflow-hidden border-4 border-slate-900 shadow-2xl bg-slate-950 aspect-[4/3] sm:aspect-square flex items-center justify-center group">
               <AnimatePresence mode="wait">
-                <motion.img
+                <motion.div
                   key={currentSlide}
-                  src={billboardPhotos[currentSlide].url}
-                  alt={billboardPhotos[currentSlide].caption}
                   initial={{ opacity: 0, scale: 1.06 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.98 }}
                   transition={{ duration: 0.7, ease: 'easeOut' }}
-                  className="w-full h-full object-cover absolute inset-0"
-                  referrerPolicy="no-referrer"
-                />
+                  className="absolute inset-0"
+                >
+                  <SmartImage
+                    src={billboardPhotos[currentSlide].url}
+                    alt={billboardPhotos[currentSlide].caption}
+                    meta={billboardPhotos[currentSlide].meta}
+                    fill
+                    priority={currentSlide === 0}
+                    sizes="(min-width: 1024px) 40vw, 28rem"
+                    referrerPolicy="no-referrer"
+                  />
+                </motion.div>
               </AnimatePresence>
 
               {/* Gradient Vignette Overlay */}

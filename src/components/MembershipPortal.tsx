@@ -401,7 +401,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
         <div className="px-4 sm:px-8 py-5 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl overflow-hidden ring-1 ring-slate-200 bg-white shrink-0">
-              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" loading="lazy" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight leading-tight">
@@ -414,8 +414,8 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                   : (am ? 'አባል ይሁኑ' : 'Become a Member')}
               </h3>
               <p className="text-xs text-slate-500 font-medium">
-                <span className="sm:hidden">{am ? 'የልጆችና የጉርምስና አገልግሎት' : 'Kids and Teen Ministry'}</span>
-                <span className="hidden sm:inline">{am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry'}</span>
+                <span className="sm:hidden">{am ? 'የልጆች እና ታዳጊዎች አገልግሎት' : 'Kids and Teen Ministry'}</span>
+                <span className="hidden sm:inline">{am ? 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆች እና ታዳጊዎች አገልግሎት' : 'Ethiopia Meshualkiya Full Gospel Believer Local Church • Kids and Teen Ministry'}</span>
               </p>
             </div>
           </div>
@@ -502,7 +502,7 @@ export default function MembershipPortal({ isOpen, onClose, onAdminLogin, onSubm
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">{am ? 'የልገሳ ማስረጃ' : 'Donation Proof'}</span>
                       {m.screenshot ? (
                         <>
-                          <img src={m.screenshot} alt={`${m.name} donation proof`} className="h-24 w-24 object-cover rounded-xl border border-slate-200" />
+                          <img src={m.screenshot} alt={`${m.name} donation proof`} loading="lazy" decoding="async" className="h-24 w-24 object-cover rounded-xl border border-slate-200" />
                           <a href={m.screenshot} target="_blank" rel="noreferrer" className="text-xs font-bold text-indigo-600 hover:underline inline-block">
                             {am ? 'ሙሉ ይመልከቱ' : 'View full screenshot'}
                           </a>

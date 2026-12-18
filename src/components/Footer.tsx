@@ -29,7 +29,7 @@ export default function Footer({
         <div className="space-y-4 text-left">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl overflow-hidden ring-1 ring-slate-700 bg-white shrink-0">
-              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" loading="lazy" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
             <div className="text-left">
               <span className="block text-sm font-bold text-white tracking-tight uppercase">{t('nav.church_name')}</span>

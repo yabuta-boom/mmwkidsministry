@@ -155,13 +155,13 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.brand_short': 'MMW NextGen',
     'nav.church_sub_short': 'የልጆች አገልግሎት',
     'nav.church_name': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን',
-    'nav.church_sub': 'የልጆችና የጉርምስና አገልግሎት',
+    'nav.church_sub': 'የልጆች እና ታዳጊዎች አገልግሎት',
     'nav.cat1': 'የህፃናትና ቤተሰብ ድጋፍ',
     'nav.cat2': 'የመንግሥቱ አካዳሚና ካምፕ ግንባታ',
     'nav.cat3': 'የክፍሎች እድሳት',
 
     // Hero
-    'hero.badge': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆችና የጉርምስና አገልግሎት',
+    'hero.badge': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን • የልጆች እና ታዳጊዎች አገልግሎት',
     'hero.title_pre': 'በኢትዮጵያ ለሚነሱ',
     'hero.title_highlight': 'የእግዚአብሔር መሪዎች',
     'hero.title_post': 'ተኪ ትውልድ ላይ ኢንቨስት እናድርግ',
@@ -260,7 +260,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'footer.mission': 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት ህፃናትን በኢየሱስ ክርስቶስ ፍቅር ለማሳደግና ጥራት ያለው ትምህርት ለመስጠት የተጋ ነው።',
     'footer.quick_links': 'ፈጣን ማውጫ',
     'footer.bank_info': 'የባንክ ሂሳቦች',
-    'footer.copyright': '© የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የልጆችና የጉርምስና አገልግሎት። መብቱ በህግ የተጠበቀ ነው።'
+    'footer.copyright': '© የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን የልጆች እና ታዳጊዎች አገልግሎት። መብቱ በህግ የተጠበቀ ነው።'
   }
 };
 
