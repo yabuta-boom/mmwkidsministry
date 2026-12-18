@@ -43,12 +43,16 @@ import {
   jdnToEthiopian,
 } from '../ethiopianCalendar';
 import { CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
-import { readImageAsDataUrl, captureVideoPoster, uploadVideoFile } from '../imageUpload';
+import { readImageWithMeta, captureVideoPosterResult, uploadVideoFile } from '../imageUpload';
+import type { ImageMeta } from '../imageLayout';
+import SmartImage from './SmartImage';
+import AdaptiveImageFrame from './AdaptiveImageFrame';
 
 interface ChildMemoryImageDraft {
   id: string;
   image: string;
   existing?: boolean;
+  meta?: ImageMeta;
 }
 
 const MEMORY_CROP_RATIOS: { key: string; label: string; labelAm: string; value: number | null }[] = [
@@ -213,7 +217,13 @@ function ProofRowCard({
         title={row.screenshot ? 'Click to view screenshot' : 'No screenshot uploaded'}
       >
         {row.screenshot ? (
-          <img src={row.screenshot} alt={`${row.name} screenshot`} className="h-full w-full object-cover" />
+          <SmartImage
+            src={row.screenshot}
+            alt={`${row.name} screenshot`}
+            fill
+            wrapperClassName="bg-slate-50"
+            sizes="96px"
+          />
         ) : (
           <ImageIcon className="w-7 h-7 text-slate-300" aria-hidden="true" />
         )}
@@ -457,6 +467,7 @@ export default function AdminDashboard({
   const [newPhotoPhotographer, setNewPhotoPhotographer] = useState('Sunday School Media Team');
   const [newPhotoDesc, setNewPhotoDesc] = useState('');
   const [newPhotoImage, setNewPhotoImage] = useState('');
+  const [newPhotoImageMeta, setNewPhotoImageMeta] = useState<ImageMeta | undefined>(undefined);
   const [newPhotoVideo, setNewPhotoVideo] = useState('');
 
   // Children Memories / event gallery management state
@@ -951,16 +962,23 @@ export default function AdminDashboard({
     canvas.height = outH;
     const ctx = canvas.getContext('2d');
     const img = new Image();
-    const applyCroppedImage = (nextImage: string) => {
+    const applyCroppedImage = (nextImage: string, nextMeta?: ImageMeta) => {
       if (targetId) {
         setNewChildMemImages((prev) =>
-          prev.map((item) => (item.id === targetId ? { ...item, image: nextImage } : item))
+          prev.map((item) =>
+            item.id === targetId
+              ? { ...item, image: nextImage, meta: nextMeta ?? item.meta }
+              : item
+          )
         );
       }
       closeMemCrop();
     };
     img.onload = () => {
-      if (!ctx) { applyCroppedImage(memCropSrc); return; }
+      if (!ctx) {
+        applyCroppedImage(memCropSrc);
+        return;
+      }
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, outW, outH);
       const k = outW / memCropView.w;
@@ -971,7 +989,7 @@ export default function AdminDashboard({
         dispW * k,
         dispH * k
       );
-      applyCroppedImage(canvas.toDataURL('image/jpeg', 0.88));
+      applyCroppedImage(canvas.toDataURL('image/jpeg', 0.88), { width: outW, height: outH });
     };
     img.onerror = () => applyCroppedImage(memCropSrc);
     img.src = memCropSrc;
@@ -1229,35 +1247,25 @@ export default function AdminDashboard({
     setNewPhotoDesc('');
     setNewPhotoVideo('');
     setNewPhotoImage('');
+    setNewPhotoImageMeta(undefined);
     setIsAddingPhoto(false);
     showFeedback(am ? 'አዲስ የፎቶ ትዝታ ወደ ጋለሪ ተቀምጧል!' : 'New Photo Memory archived to Gallery!');
   };
 
-  const handleMemoryPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMemoryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result || '');
-      const img = new Image();
-      img.onload = () => {
-        // Downscale so the gallery memory fits safely in browser storage
-        const MAX = 1280;
-        const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { setNewPhotoImage(src); return; }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setNewPhotoImage(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => setNewPhotoImage(src);
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
+    const result = await readImageWithMeta(file, 1280, 0.85);
+    if (!result.dataUrl) {
+      showFeedback(am ? 'ፎቶውን ማንበብ አልተቻለም።' : 'Could not read that photo. Please try again.');
+      return;
+    }
+    setNewPhotoImage(result.dataUrl);
+    setNewPhotoImageMeta(
+      result.width > 0 && result.height > 0
+        ? { width: result.width, height: result.height }
+        : undefined
+    );
   };
 
   const handleMemoryVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1277,8 +1285,15 @@ export default function AdminDashboard({
     }
     setNewPhotoVideo(result.url);
     if (!newPhotoImage) {
-      const poster = await captureVideoPoster(result.url);
-      if (poster) setNewPhotoImage(poster);
+      const poster = await captureVideoPosterResult(result.url);
+      if (poster.dataUrl) {
+        setNewPhotoImage(poster.dataUrl);
+        setNewPhotoImageMeta(
+          poster.width > 0 && poster.height > 0
+            ? { width: poster.width, height: poster.height }
+            : undefined
+        );
+      }
     }
     showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready.');
   };
@@ -1310,6 +1325,7 @@ export default function AdminDashboard({
         id: `edit-${m.id}-${index}`,
         image,
         existing: true,
+        meta: m.imageMeta?.[index],
       }))
     );
     setNewChildMemVideo(m.video || '');
@@ -1340,12 +1356,12 @@ export default function AdminDashboard({
         showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
         return;
       }
-      const poster = await captureVideoPoster(video);
-      if (!poster) {
+      const poster = await captureVideoPosterResult(video);
+      if (!poster.dataUrl) {
         showFeedback(am ? 'የቪዲዮ ፖስተር ማውጣት አልተቻለም።' : 'Could not generate a video poster. Please try another video.');
         return;
       }
-      photos = [{ image: poster }];
+      photos = [{ image: poster.dataUrl }];
     }
 
     const result = await saveChildrenMemoryBatch({
@@ -1398,9 +1414,15 @@ export default function AdminDashboard({
     }
     setNewChildMemVideo(result.url);
     if (!newChildMemImages.length) {
-      const poster = await captureVideoPoster(result.url);
-      if (poster) {
-        setNewChildMemImages([{ id: `poster-${Date.now()}`, image: poster }]);
+      const poster = await captureVideoPosterResult(result.url);
+      if (poster.dataUrl) {
+        setNewChildMemImages([{
+          id: `poster-${Date.now()}`,
+          image: poster.dataUrl,
+          meta: poster.width > 0 && poster.height > 0
+            ? { width: poster.width, height: poster.height }
+            : undefined,
+        }]);
       }
     }
     showFeedback(am ? 'ቪዲዮ ተዘጋጅቷል።' : 'Video ready. Save to add it to Our Memories.');
@@ -1459,11 +1481,14 @@ export default function AdminDashboard({
     const stamp = Date.now();
     const nextItems: ChildMemoryImageDraft[] = [];
     for (let index = 0; index < files.length; index += 1) {
-      const image = await readImageAsDataUrl(files[index], 1400, 0.82);
-      if (!image) continue;
+      const result = await readImageWithMeta(files[index], 1400, 0.82);
+      if (!result.dataUrl) continue;
       nextItems.push({
         id: `draft-${stamp}-${index}-${Math.random().toString(36).slice(2, 6)}`,
-        image,
+        image: result.dataUrl,
+        meta: result.width > 0 && result.height > 0
+          ? { width: result.width, height: result.height }
+          : undefined,
       });
     }
     setChildMemImageUploading(false);
@@ -2601,13 +2626,16 @@ export default function AdminDashboard({
                                 onDragEnd={() => setDraggingChildMemoryDraftId(null)}
                                 className={`relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100 cursor-grab active:cursor-grabbing transition-opacity ${draggingChildMemoryDraftId === item.id ? 'opacity-50' : ''}`}
                               >
-                                <div className="relative bg-slate-900">
-                                  <img
-                                    src={item.image}
-                                    alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
-                                    className="block w-full h-auto"
-                                    draggable={false}
-                                  />
+                                <AdaptiveImageFrame
+                                  src={item.image}
+                                  alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
+                                  meta={item.meta}
+                                  maxHeight="18rem"
+                                  frameClassName="bg-slate-50"
+                                  className="pointer-events-none select-none"
+                                  sizes="(min-width: 640px) 25vw, 50vw"
+                                  draggable={false}
+                                >
                                   <button
                                     type="button"
                                     onClick={() => removeChildMemoryDraftImage(item.id)}
@@ -2629,7 +2657,7 @@ export default function AdminDashboard({
                                       {am ? 'የቪዲዮ ፖስተር' : 'Video poster'}
                                     </span>
                                   )}
-                                </div>
+                                </AdaptiveImageFrame>
                                 <div className="flex items-center justify-between gap-1 border-t border-pink-200 bg-white px-1.5 py-1">
                                   <button
                                     type="button"
@@ -2714,7 +2742,7 @@ export default function AdminDashboard({
                           <Video className="w-3.5 h-3.5 text-pink-600" aria-hidden="true" /> {am ? 'ቪዲዮ (አማራጭ)' : 'Video (Optional Upload)'}
                         </span>
                         <div className="flex flex-wrap items-center gap-3">
-                          <div className="w-20 aspect-[9/16] rounded-lg overflow-hidden border border-pink-200 bg-slate-900 flex items-center justify-center shrink-0">
+                          <div className="max-w-32 max-h-40 rounded-lg overflow-hidden border border-pink-200 bg-slate-50 flex items-center justify-center shrink-0">
                             {newChildMemVideo ? (
                               <video
                                 src={newChildMemVideo}
@@ -2722,10 +2750,12 @@ export default function AdminDashboard({
                                 muted
                                 playsInline
                                 preload="metadata"
-                                className="w-full h-full object-cover"
+                                className="block max-h-40 max-w-full h-auto w-auto object-contain"
                               />
                             ) : (
-                              <Video className="w-6 h-6 text-slate-500" aria-hidden="true" />
+                              <div className="w-20 aspect-[9/16] flex items-center justify-center">
+                                <Video className="w-6 h-6 text-slate-400" aria-hidden="true" />
+                              </div>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -2927,29 +2957,44 @@ export default function AdminDashboard({
                             </button>
                           </span>
                         </div>
-                        <div className="relative bg-slate-900">
+                        <div className="relative bg-slate-50">
                           {m.video ? (
-                            <video
-                              src={m.video}
-                              poster={m.image}
-                              controls
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="block w-full h-auto max-h-80 object-contain bg-slate-900"
-                            />
+                            <>
+                              <div className="flex justify-center">
+                                <video
+                                  src={m.video}
+                                  poster={m.image}
+                                  controls
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="block max-h-80 h-auto w-auto max-w-full object-contain"
+                                />
+                              </div>
+                              <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
+                                <Video className="w-3 h-3" aria-hidden="true" />
+                                {m.event}
+                              </span>
+                            </>
                           ) : (
-                            <img src={m.image} alt={m.title} loading="lazy" decoding="async" className="block w-full h-auto" />
-                          )}
-                          <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
-                            {m.video && <Video className="w-3 h-3" aria-hidden="true" />}
-                            {m.event}
-                          </span>
-                          {!m.video && getChildrenMemoryImages(m).length > 1 && (
-                            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[11px] font-bold px-2.5 py-1 shadow-md">
-                              <ImageIcon className="w-3 h-3" aria-hidden="true" />
-                              {getChildrenMemoryImages(m).length}
-                            </span>
+                            <AdaptiveImageFrame
+                              src={m.image}
+                              alt={m.title}
+                              meta={m.imageMeta?.[0]}
+                              maxHeight="20rem"
+                              frameClassName="bg-slate-50"
+                              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+                            >
+                              <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
+                                {m.event}
+                              </span>
+                              {getChildrenMemoryImages(m).length > 1 && (
+                                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[11px] font-bold px-2.5 py-1 shadow-md">
+                                  <ImageIcon className="w-3 h-3" aria-hidden="true" />
+                                  {getChildrenMemoryImages(m).length}
+                                </span>
+                              )}
+                            </AdaptiveImageFrame>
                           )}
                         </div>
                         <div className="p-3 space-y-1 text-left">
@@ -3148,9 +3193,16 @@ export default function AdminDashboard({
                             <Camera className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" /> Memory Photo (Upload)
                           </span>
                           <div className="flex flex-wrap items-center gap-3">
-                            <div className="w-24 h-16 rounded-lg overflow-hidden border border-indigo-200 bg-slate-100 flex items-center justify-center shrink-0">
+                            <div className="w-24 h-16 rounded-lg overflow-hidden border border-indigo-200 bg-slate-50 flex items-center justify-center shrink-0">
                               {newPhotoImage ? (
-                                <img src={newPhotoImage} alt="Memory preview" className="w-full h-full object-cover" />
+                                <AdaptiveImageFrame
+                                  src={newPhotoImage}
+                                  alt="Memory preview"
+                                  meta={newPhotoImageMeta}
+                                  maxHeight="4rem"
+                                  frameClassName="bg-slate-50"
+                                  sizes="96px"
+                                />
                               ) : (
                                 <ImageIcon className="w-6 h-6 text-slate-300" aria-hidden="true" />
                               )}
@@ -3160,7 +3212,7 @@ export default function AdminDashboard({
                               <input type="file" accept="image/*" className="hidden" onChange={handleMemoryPhotoUpload} />
                             </label>
                             {newPhotoImage && (
-                              <button type="button" onClick={() => setNewPhotoImage('')} className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700">
+                              <button type="button" onClick={() => { setNewPhotoImage(''); setNewPhotoImageMeta(undefined); }} className="btn btn-xs min-h-11 bg-slate-200 hover:bg-slate-300 text-slate-700">
                                 Remove
                               </button>
                             )}
@@ -3175,9 +3227,9 @@ export default function AdminDashboard({
                           </span>
                           <div className="flex flex-wrap items-center gap-3">
                             {newPhotoVideo ? (
-                              <video src={newPhotoVideo} controls muted playsInline preload="metadata" className="w-24 h-16 rounded-lg bg-slate-100 border border-indigo-200 object-cover shrink-0" />
+                              <video src={newPhotoVideo} poster={newPhotoImage || undefined} controls muted playsInline preload="metadata" className="w-24 h-16 rounded-lg bg-slate-50 border border-indigo-200 object-contain shrink-0" />
                             ) : (
-                              <div className="w-24 h-16 rounded-lg border border-indigo-200 bg-slate-100 flex items-center justify-center shrink-0">
+                              <div className="w-24 h-16 rounded-lg border border-indigo-200 bg-slate-50 flex items-center justify-center shrink-0">
                                 <Video className="w-6 h-6 text-slate-300" aria-hidden="true" />
                               </div>
                             )}
@@ -3216,17 +3268,26 @@ export default function AdminDashboard({
                     {photos.map((p) => (
                       <div key={p.id} className="card overflow-hidden flex flex-col justify-between">
                         {p.video ? (
-                          <video
-                            src={p.video}
-                            poster={p.image}
-                            controls
-                            muted
-                            playsInline
-                            preload="metadata"
-                            className="w-full h-36 object-cover bg-slate-100"
-                          />
+                          <div className="flex justify-center bg-slate-50">
+                            <video
+                              src={p.video}
+                              poster={p.image}
+                              controls
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="block h-auto max-h-72 w-auto max-w-full object-contain"
+                            />
+                          </div>
                         ) : (
-                          <img src={p.image} alt={p.title} className="w-full h-36 object-cover" />
+                          <AdaptiveImageFrame
+                            src={p.image}
+                            alt={p.title}
+                            meta={p.imageMeta?.[0]}
+                            maxHeight="18rem"
+                            frameClassName="bg-slate-50"
+                            sizes="(min-width: 640px) 30vw, 100vw"
+                          />
                         )}
                         <div className="p-3 space-y-1 text-left">
                           <span className="badge-indigo !px-2 !py-0.5 text-[11px]">
@@ -3904,13 +3965,13 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
 
               <div className="p-4 sm:p-5 space-y-4 max-h-[70dvh] sm:max-h-[75vh] overflow-auto bg-slate-50">
                 {detailViewer.screenshot ? (
-                  <div className="rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden">
-                    <img
-                      src={detailViewer.screenshot}
-                      alt={detailViewer.title}
-                      className="w-full h-auto max-h-[55vh] object-contain bg-white"
-                    />
-                  </div>
+                  <AdaptiveImageFrame
+                    src={detailViewer.screenshot}
+                    alt={detailViewer.title}
+                    maxHeight="55vh"
+                    frameClassName="rounded-2xl bg-white border border-slate-200"
+                    sizes="(min-width: 768px) 42rem, 100vw"
+                  />
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
                     <ImageIcon className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />

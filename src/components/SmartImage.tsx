@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-
-type ImageMeta = { width?: number; height?: number; placeholder?: string };
+import { adaptiveMaxWidth, getImageAspectRatio, type ImageMeta } from '../imageLayout';
 
 interface SmartImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'width' | 'height'> {
   src: string;
   alt: string;
   meta?: ImageMeta;
-  /** Wrapper element class. The wrapper keeps the natural aspect ratio while loading. */
   wrapperClassName?: string;
-  /** Above-the-fold images load right away instead of being deferred. */
   priority?: boolean;
-  /** Fill a positioned parent (object-cover) instead of keeping natural height. */
   fill?: boolean;
+  maxHeight?: number | string;
+  animateResize?: boolean;
 }
 
 const API_IMAGE_PREFIX = '/api/image.php';
@@ -28,7 +26,6 @@ function getApiImageVariants(src: string): { avif: string; webp: string; jpeg: s
   if (!src.startsWith(API_IMAGE_PREFIX)) return null;
   try {
     const base = new URL(src, window.location.origin);
-    // Do not request widths larger than the original photo.
     const natural = Number(base.searchParams.get('nw') || 0);
     const usable = natural > 0 ? WIDTHS.filter((w) => w <= natural) : WIDTHS;
     const widths = usable.length > 0 ? usable : [WIDTHS[0]];
@@ -40,10 +37,6 @@ function getApiImageVariants(src: string): { avif: string; webp: string; jpeg: s
   }
 }
 
-/**
- * Responsive image with lazy loading, AVIF/WebP sources and a blur-up
- * placeholder. Uploaded gallery photos keep their natural aspect ratio.
- */
 export default function SmartImage({
   src,
   alt,
@@ -52,15 +45,22 @@ export default function SmartImage({
   className = '',
   priority = false,
   fill = false,
+  maxHeight,
+  animateResize = false,
   style,
   sizes,
   ...rest
 }: SmartImageProps) {
-  const [loaded, setLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState('');
+  const [measured, setMeasured] = useState<{ src: string; width: number; height: number } | null>(null);
+
+  const loaded = Boolean(src) && loadedSrc === src;
+  const naturalWidth = measured?.src === src ? measured.width : Number(meta?.width ?? 0);
+  const naturalHeight = measured?.src === src ? measured.height : Number(meta?.height ?? 0);
+  const ratio = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : undefined;
+  const maxWidth = fill ? undefined : adaptiveMaxWidth(ratio, maxHeight);
   const variants = getApiImageVariants(src);
   const placeholder = meta?.placeholder || '';
-  const aspectRatio =
-    meta?.width && meta?.height ? `${meta.width} / ${meta.height}` : undefined;
 
   const imgClass = [
     fill
@@ -80,34 +80,56 @@ export default function SmartImage({
     fetchPriority: priority ? 'high' : undefined,
     decoding: 'async',
     onLoad: (event) => {
-      setLoaded(true);
+      const image = event.currentTarget;
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+        setMeasured({ src, width: image.naturalWidth, height: image.naturalHeight });
+      }
+      setLoadedSrc(src);
       rest.onLoad?.(event);
     },
     className: imgClass,
     style,
   };
 
+  const widthAttr = naturalWidth > 0 ? naturalWidth : undefined;
+  const heightAttr = naturalHeight > 0 ? naturalHeight : undefined;
+
+  const wrapperClass = fill
+    ? `absolute inset-0 block h-full w-full overflow-hidden ${wrapperClassName}`
+    : `relative block w-full overflow-hidden ${maxWidth ? 'mx-auto ' : ''}${animateResize ? 'transition-[max-width] duration-500 ease-out ' : ''}${wrapperClassName}`;
+
+  const wrapperStyle: React.CSSProperties | undefined = fill
+    ? undefined
+    : {
+        aspectRatio: ratio ? `${naturalWidth} / ${naturalHeight}` : undefined,
+        maxWidth,
+      };
+
   return (
-    <span
-      className={`${fill ? 'absolute inset-0 block h-full w-full' : 'relative block w-full'} overflow-hidden ${wrapperClassName}`}
-      style={fill ? undefined : { aspectRatio: loaded ? undefined : aspectRatio }}
-    >
+    <span className={wrapperClass} style={wrapperStyle}>
       {placeholder && !loaded && (
         <img
           src={placeholder}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-md"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover blur-md"
         />
       )}
       {variants ? (
-        <picture>
+        <picture className={fill ? 'block h-full w-full' : 'block w-full'}>
           {variants.avif && <source type="image/avif" srcSet={variants.avif} sizes={sizes} />}
           {variants.webp && <source type="image/webp" srcSet={variants.webp} sizes={sizes} />}
-          <img {...imgProps} src={src} srcSet={variants.jpeg} sizes={sizes} />
+          <img
+            {...imgProps}
+            src={src}
+            srcSet={variants.jpeg}
+            sizes={sizes}
+            width={widthAttr}
+            height={heightAttr}
+          />
         </picture>
       ) : (
-        <img {...imgProps} src={src} />
+        <img {...imgProps} src={src} width={widthAttr} height={heightAttr} />
       )}
     </span>
   );

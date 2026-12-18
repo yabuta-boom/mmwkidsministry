@@ -1,4 +1,5 @@
 import { apiAction } from './api';
+import type { ChildrenMemoryImageMeta } from './childrenGalleryStore';
 
 export interface MemoryPhotoItem {
   id: string;
@@ -8,6 +9,7 @@ export interface MemoryPhotoItem {
   photographer: string;
   description: string;
   image: string;
+  imageMeta?: ChildrenMemoryImageMeta[];
   video?: string;
   pinned?: boolean;
 }

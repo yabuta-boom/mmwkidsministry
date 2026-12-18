@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/.mmw/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/.mmw/images.php';
 
 mmw_require_method('POST');
 
@@ -190,7 +191,6 @@ function mmw_action_children_gallery_batch(array $body): void
         }
         $images[] = $image;
     }
-    $cover = $images[0];
 
     $existingId = trim((string)($body['existingId'] ?? ''));
     $existing = null;
@@ -203,6 +203,14 @@ function mmw_action_children_gallery_batch(array $body): void
             mmw_json_response(404, ['ok' => false, 'error' => 'Memory not found.']);
         }
     }
+
+    if ($existing !== null) {
+        foreach ($images as $index => $image) {
+            $images[$index] = mmw_gallery_resolve_image('children_gallery', $existing, $image);
+        }
+        $video = mmw_gallery_resolve_video('children_gallery', $existing, $video);
+    }
+    $cover = $images[0];
 
     if ($existing !== null) {
         $updated = $existing;
@@ -218,7 +226,8 @@ function mmw_action_children_gallery_batch(array $body): void
             unset($updated['video']);
         }
         $saved = mmw_collection_update('children_gallery', $existingId, $updated);
-        mmw_json_response(200, ['ok' => true, 'id' => $existingId, 'item' => $saved, 'items' => [$saved]]);
+        $publicSaved = mmw_public_gallery_items('children_gallery', [$saved])[0] ?? $saved;
+        mmw_json_response(200, ['ok' => true, 'id' => $existingId, 'item' => $publicSaved, 'items' => [$publicSaved]]);
     }
 
     $baseSort = mmw_collection_max_sort_order('children_gallery');
@@ -235,7 +244,8 @@ function mmw_action_children_gallery_batch(array $body): void
         $item['video'] = $video;
     }
     $saved = mmw_collection_insert('children_gallery', $item, true, $baseSort + 1, true);
-    mmw_json_response(200, ['ok' => true, 'id' => $saved['id'], 'item' => $saved, 'items' => [$saved]]);
+    $publicSaved = mmw_public_gallery_items('children_gallery', [$saved])[0] ?? $saved;
+    mmw_json_response(200, ['ok' => true, 'id' => $saved['id'], 'item' => $publicSaved, 'items' => [$publicSaved]]);
 }
 
 function mmw_action_children_gallery_reorder(array $body): void

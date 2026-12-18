@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__, 3) . '/.mmw/bootstrap.php';
+require_once dirname(__DIR__, 3) . '/.mmw/images.php';
 
 mmw_require_method('GET');
 mmw_require_admin();
@@ -13,6 +14,11 @@ foreach (array_keys(mmw_store_tables()) as $collection) {
     $data[$collection] = ($role === 'staff' && !in_array($collection, $staffCollections, true))
         ? []
         : mmw_collection_all($collection);
+}
+foreach (['memory_gallery', 'children_gallery'] as $gallery) {
+    if (!empty($data[$gallery]) && is_array($data[$gallery])) {
+        $data[$gallery] = mmw_public_gallery_items($gallery, $data[$gallery]);
+    }
 }
 $totals = mmw_store_totals();
 $data['totalRaised'] = $totals['totalRaised'];

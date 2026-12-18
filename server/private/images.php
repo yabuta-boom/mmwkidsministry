@@ -261,3 +261,77 @@ function mmw_gallery_image_value(string $collection, string $id, int $index): ?s
     $images = mmw_gallery_images($item);
     return $images[$index] ?? null;
 }
+
+/**
+ * Extract query parameters when a value points at one of the gallery proxy
+ * endpoints. Returns null for upload URLs or unrelated values.
+ */
+function mmw_gallery_proxy_query(string $value, string $endpoint): ?array
+{
+    if (!str_contains($value, $endpoint . '?')) {
+        return null;
+    }
+    $parts = parse_url($value);
+    if (!is_array($parts)) {
+        return null;
+    }
+    $path = (string)($parts['path'] ?? '');
+    if ($path !== $endpoint && !str_ends_with($path, $endpoint)) {
+        return null;
+    }
+    $query = [];
+    parse_str((string)($parts['query'] ?? ''), $query);
+    return $query;
+}
+
+/**
+ * Admin edit forms receive light proxy URLs. Resolve them back to the stored
+ * original source before saving so the database never overwrites originals
+ * with generated proxy links.
+ */
+function mmw_gallery_resolve_image(string $collection, ?array $existing, string $value): string
+{
+    if ($existing === null) {
+        return $value;
+    }
+    $query = mmw_gallery_proxy_query($value, '/api/image.php');
+    if ($query === null) {
+        return $value;
+    }
+    $proxyCollection = (string)($query['c'] ?? '');
+    $proxyId = (string)($query['id'] ?? '');
+    $index = isset($query['i']) ? (int)$query['i'] : -1;
+    if (
+        $proxyCollection !== $collection
+        || $proxyId === ''
+        || $proxyId !== (string)($existing['id'] ?? '')
+        || $index < 0
+    ) {
+        return $value;
+    }
+    $sources = mmw_gallery_images($existing);
+    $source = $sources[$index] ?? null;
+    return is_string($source) && $source !== '' ? $source : $value;
+}
+
+function mmw_gallery_resolve_video(string $collection, ?array $existing, string $value): string
+{
+    if ($existing === null || $value === '') {
+        return $value;
+    }
+    $query = mmw_gallery_proxy_query($value, '/api/media.php');
+    if ($query === null || isset($query['u'])) {
+        return $value;
+    }
+    $proxyCollection = (string)($query['c'] ?? '');
+    $proxyId = (string)($query['id'] ?? '');
+    if (
+        $proxyCollection !== $collection
+        || $proxyId === ''
+        || $proxyId !== (string)($existing['id'] ?? '')
+    ) {
+        return $value;
+    }
+    $source = $existing['video'] ?? null;
+    return is_string($source) && $source !== '' ? $source : $value;
+}
