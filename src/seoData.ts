@@ -6,8 +6,23 @@ export interface PageSeo {
   description: string;
 }
 
+export interface PageImage {
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
 export const SITE_NAME = 'Ethiopia Meshualkiya Full Gospel Believer Local Church';
+export const SITE_SHORT_NAME = 'MMW NextGen';
 export const SITE_URL = 'https://mmwnextgen.com/';
+export const SITE_LOGO = 'https://mmwnextgen.com/efgbc_logo_1637868677.png';
+export const SITE_ALTERNATE_NAME = 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን';
+export const SITE_DESCRIPTION =
+  'Support 100+ children in Addis Ababa with meals, clothing, and biblical education. Help build our Kingdom Academy with Ethiopia Meshualkiya Full Gospel Believer Local Church.';
+export const SITE_EMAIL = 'admin@mmwnextgen.com';
+export const SITE_PHONE = '+251907082821';
+export const SITE_SAME_AS = ['https://t.me/MMWsundayschool'];
 
 export const PAGE_URLS: Record<SeoRouteKey, string> = {
   home: 'https://mmwnextgen.com/',
@@ -17,12 +32,45 @@ export const PAGE_URLS: Record<SeoRouteKey, string> = {
   trust: 'https://mmwnextgen.com/trust',
 };
 
-export const PAGE_CRUMBS: Record<SeoRouteKey, string> = {
-  home: 'Home',
-  children: 'Our Memories',
-  more_details: 'Projects & Causes',
-  contact: 'Contact & Bank Details',
-  trust: 'Trust & Governance',
+export const PAGE_CRUMBS: Record<SeoRouteKey, Record<SeoLanguage, string>> = {
+  home: { en: 'Home', am: 'መነሻ' },
+  children: { en: 'Our Memories', am: 'የእኛ ትዝታዎች' },
+  more_details: { en: 'Projects & Causes', am: 'ፕሮጀክቶችና ዓላማዎች' },
+  contact: { en: 'Contact & Bank Details', am: 'ያግኙንና የባንክ ሂሳቦች' },
+  trust: { en: 'Trust & Governance', am: 'እምነትና አስተዳደር' },
+};
+
+export const PAGE_IMAGES: Record<SeoRouteKey, PageImage> = {
+  home: {
+    url: 'https://mmwnextgen.com/images/sunday_school_ethiopia_1783599204339.jpg',
+    alt: 'Ethiopia Meshualkiya Sunday School children learning together in Addis Ababa',
+    width: 1376,
+    height: 768,
+  },
+  children: {
+    url: 'https://mmwnextgen.com/images/ethiopia_kids_learning_1783601893721.jpg',
+    alt: 'Children learning in a Sunday school classroom in Addis Ababa',
+    width: 1200,
+    height: 896,
+  },
+  more_details: {
+    url: 'https://mmwnextgen.com/images/christian_school_building_1783599220278.jpg',
+    alt: 'Kingdom Academy school building project in Addis Ababa',
+    width: 1376,
+    height: 768,
+  },
+  contact: {
+    url: 'https://mmwnextgen.com/images/ethiopia_kids_meals_1783601906446.jpg',
+    alt: 'Children receiving meals at Ethiopia Meshualkiya Sunday School',
+    width: 1200,
+    height: 896,
+  },
+  trust: {
+    url: 'https://mmwnextgen.com/images/ethiopia_kids_choir_1783601918451.jpg',
+    alt: 'Children choir at Ethiopia Meshualkiya Full Gospel Believer Local Church',
+    width: 1200,
+    height: 896,
+  },
 };
 
 export const PAGE_SEO: Record<SeoRouteKey, Record<SeoLanguage, PageSeo>> = {
@@ -88,14 +136,61 @@ export const PAGE_SEO: Record<SeoRouteKey, Record<SeoLanguage, PageSeo>> = {
   },
 };
 
-/** Structured data for one route. Home keeps the Church + WebSite graph in index.html. */
-export function buildPageJsonLd(route: SeoRouteKey): Record<string, unknown> | null {
-  if (route === 'home') return null;
-  const seo = PAGE_SEO[route].en;
+/** Structured data for one route, including the shared Church/WebSite entities. */
+export function buildPageJsonLd(route: SeoRouteKey, language: SeoLanguage = 'en'): Record<string, unknown> {
+  const seo = PAGE_SEO[route][language];
   const url = PAGE_URLS[route];
+  const breadcrumbId = `${url}#breadcrumb`;
+  const itemListElement: Record<string, unknown>[] = [
+    { '@type': 'ListItem', position: 1, name: PAGE_CRUMBS.home[language], item: SITE_URL },
+  ];
+  if (route !== 'home') {
+    itemListElement.push({ '@type': 'ListItem', position: 2, name: PAGE_CRUMBS[route][language], item: url });
+  }
   return {
     '@context': 'https://schema.org',
     '@graph': [
+      {
+        '@type': ['Organization', 'Church'],
+        '@id': `${SITE_URL}#church`,
+        name: SITE_NAME,
+        alternateName: SITE_ALTERNATE_NAME,
+        description: SITE_DESCRIPTION,
+        url: SITE_URL,
+        logo: { '@type': 'ImageObject', url: SITE_LOGO, width: 180, height: 180 },
+        image: PAGE_IMAGES.home.url,
+        email: SITE_EMAIL,
+        telephone: SITE_PHONE,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Kirkos Sub-City, Woreda 10, Meshualkia (100m below Astara Hotel)',
+          addressLocality: 'Addis Ababa',
+          addressRegion: 'Addis Ababa',
+          addressCountry: 'ET',
+        },
+        areaServed: {
+          '@type': 'Country',
+          name: 'Ethiopia',
+        },
+        sameAs: SITE_SAME_AS,
+        contactPoint: {
+          '@type': 'ContactPoint',
+          telephone: SITE_PHONE,
+          email: SITE_EMAIL,
+          contactType: 'general',
+          availableLanguage: ['en', 'am'],
+        },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}#website`,
+        url: SITE_URL,
+        name: SITE_NAME,
+        alternateName: SITE_SHORT_NAME,
+        description: SITE_DESCRIPTION,
+        inLanguage: ['en', 'am'],
+        publisher: { '@id': `${SITE_URL}#church` },
+      },
       {
         '@type': 'WebPage',
         '@id': `${url}#webpage`,
@@ -105,13 +200,12 @@ export function buildPageJsonLd(route: SeoRouteKey): Record<string, unknown> | n
         isPartOf: { '@id': `${SITE_URL}#website` },
         about: { '@id': `${SITE_URL}#church` },
         inLanguage: ['en', 'am'],
+        breadcrumb: { '@id': breadcrumbId },
       },
       {
         '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-          { '@type': 'ListItem', position: 2, name: PAGE_CRUMBS[route], item: url },
-        ],
+        '@id': breadcrumbId,
+        itemListElement,
       },
     ],
   };

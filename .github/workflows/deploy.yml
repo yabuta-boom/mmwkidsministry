@@ -32,6 +32,9 @@ jobs:
         run: npm run lint
 
       - name: Build
+        env:
+          VITE_GOOGLE_SITE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION }}
+          VITE_BING_SITE_VERIFICATION: ${{ secrets.BING_SITE_VERIFICATION }}
         run: npm run build
 
       - name: Configure SSH
@@ -103,5 +106,10 @@ jobs:
       - name: Smoke test
         run: |
           curl -fsS https://mmwnextgen.com/ | grep -q '/assets/index-'
+          curl -fsS https://mmwnextgen.com/children | grep -q 'Our Memories'
+          curl -fsS https://mmwnextgen.com/children | grep -q 'BreadcrumbList'
+          curl -fsS https://mmwnextgen.com/children | grep -q 'rel="canonical" href="https://mmwnextgen.com/children"'
+          curl -fsS https://mmwnextgen.com/robots.txt | grep -q 'Sitemap:'
+          curl -fsS https://mmwnextgen.com/sitemap.xml | grep -q '<loc>https://mmwnextgen.com/children</loc>'
           curl -fsS https://mmwnextgen.com/api/data.php | grep -q '"ok":true'
           curl -fsS https://mmwnextgen.com/api/admin/session.php | grep -q '"authenticated":false'

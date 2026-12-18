@@ -3,13 +3,16 @@
   "short_name": "MMW NextGen",
   "description": "Sunday School kids ministry in Addis Ababa, Ethiopia. Support children with meals, clothing, and biblical education.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "lang": "en",
+  "dir": "ltr",
   "background_color": "#f8fafc",
   "theme_color": "#4f46e5",
   "icons": [
     {
       "src": "/efgbc_logo_1637868677.png",
-      "sizes": "512x512",
+      "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
     }
