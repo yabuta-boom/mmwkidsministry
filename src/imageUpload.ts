@@ -1,4 +1,5 @@
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+export const MEMORY_IMAGE_ASPECT = 4 / 3;
 
 export interface VideoUploadResult {
   ok: boolean;
@@ -10,12 +11,64 @@ export interface ImageUploadResult {
   dataUrl: string;
   width: number;
   height: number;
+  originalDataUrl?: string;
 }
 
 export interface VideoPosterResult {
   dataUrl: string;
   width: number;
   height: number;
+}
+
+function getCropRect(
+  srcWidth: number,
+  srcHeight: number,
+  aspect?: number
+): { x: number; y: number; width: number; height: number } {
+  if (!aspect || !Number.isFinite(aspect) || aspect <= 0) {
+    return { x: 0, y: 0, width: srcWidth, height: srcHeight };
+  }
+  const sourceAspect = srcWidth / srcHeight;
+  if (sourceAspect > aspect) {
+    const width = srcHeight * aspect;
+    return { x: (srcWidth - width) / 2, y: 0, width, height: srcHeight };
+  }
+  const height = srcWidth / aspect;
+  return { x: 0, y: 0, width: srcWidth, height };
+}
+
+function renderCroppedImage(
+  source: CanvasImageSource,
+  srcWidth: number,
+  srcHeight: number,
+  maxDim: number,
+  quality: number,
+  aspect?: number,
+  preferWebp = false
+): ImageUploadResult {
+  const rect = getCropRect(srcWidth, srcHeight, aspect);
+  const scale = Math.min(1, maxDim / Math.max(rect.width, rect.height));
+  const width = Math.max(1, Math.round(rect.width * scale));
+  const height = aspect
+    ? Math.max(1, Math.round(width / aspect))
+    : Math.max(1, Math.round(rect.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { dataUrl: '', width: 0, height: 0 };
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height);
+  if (preferWebp) {
+    const webp = canvas.toDataURL('image/webp', quality);
+    if (webp.startsWith('data:image/webp')) {
+      return { dataUrl: webp, width, height };
+    }
+  }
+  return { dataUrl: canvas.toDataURL('image/jpeg', quality), width, height };
 }
 
 /**
@@ -79,7 +132,8 @@ export function readVideoAsDataUrl(file: File, maxBytes = 5 * 1024 * 1024): Prom
 export function captureVideoPosterResult(
   src: string,
   maxDim = 720,
-  quality = 0.84
+  quality = 0.84,
+  aspect?: number
 ): Promise<VideoPosterResult> {
   return new Promise((resolve) => {
     if (!src) {
@@ -107,19 +161,10 @@ export function captureVideoPosterResult(
         return;
       }
       try {
-        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
-        const width = Math.max(1, Math.round(video.videoWidth * scale));
-        const height = Math.max(1, Math.round(video.videoHeight * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          finish({ dataUrl: '', width: 0, height: 0 });
-          return;
-        }
-        ctx.drawImage(video, 0, 0, width, height);
-        finish({ dataUrl: canvas.toDataURL('image/jpeg', quality), width, height });
+        const rendered = renderCroppedImage(video, video.videoWidth, video.videoHeight, maxDim, quality, aspect);
+        finish(rendered.dataUrl
+          ? { dataUrl: rendered.dataUrl, width: rendered.width, height: rendered.height }
+          : { dataUrl: '', width: 0, height: 0 });
       } catch {
         finish({ dataUrl: '', width: 0, height: 0 });
       }
@@ -139,15 +184,21 @@ export function captureVideoPosterResult(
   });
 }
 
-export async function captureVideoPoster(src: string, maxDim = 720, quality = 0.84): Promise<string> {
-  const result = await captureVideoPosterResult(src, maxDim, quality);
+export async function captureVideoPoster(
+  src: string,
+  maxDim = 720,
+  quality = 0.84,
+  aspect?: number
+): Promise<string> {
+  const result = await captureVideoPosterResult(src, maxDim, quality, aspect);
   return result.dataUrl;
 }
 
 export function readImageWithMeta(
   file: File,
   maxDim = 1800,
-  quality = 0.86
+  quality = 0.86,
+  aspect?: number
 ): Promise<ImageUploadResult> {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -161,28 +212,35 @@ export function readImageWithMeta(
       const img = new Image();
       img.onload = () => {
         try {
-          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-          const width = Math.max(1, Math.round(img.naturalWidth * scale));
-          const height = Math.max(1, Math.round(img.naturalHeight * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve({ dataUrl: src, width: img.naturalWidth, height: img.naturalHeight });
+          const rendered = renderCroppedImage(
+            img,
+            img.naturalWidth,
+            img.naturalHeight,
+            maxDim,
+            quality,
+            aspect,
+            true
+          );
+          if (!rendered.dataUrl) {
+            resolve({
+              dataUrl: src,
+              width: img.naturalWidth,
+              height: img.naturalHeight,
+              originalDataUrl: src,
+            });
             return;
           }
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-          const webp = canvas.toDataURL('image/webp', quality);
           resolve({
-            dataUrl: webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality),
-            width,
-            height,
+            ...rendered,
+            originalDataUrl: aspect ? src : undefined,
           });
         } catch {
-          resolve({ dataUrl: src, width: img.naturalWidth, height: img.naturalHeight });
+          resolve({
+            dataUrl: src,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            originalDataUrl: src,
+          });
         }
       };
       img.onerror = () => resolve({ dataUrl: src, width: 0, height: 0 });
@@ -192,7 +250,12 @@ export function readImageWithMeta(
   });
 }
 
-export async function readImageAsDataUrl(file: File, maxDim = 1800, quality = 0.86): Promise<string> {
-  const result = await readImageWithMeta(file, maxDim, quality);
+export async function readImageAsDataUrl(
+  file: File,
+  maxDim = 1800,
+  quality = 0.86,
+  aspect?: number
+): Promise<string> {
+  const result = await readImageWithMeta(file, maxDim, quality, aspect);
   return result.dataUrl;
 }

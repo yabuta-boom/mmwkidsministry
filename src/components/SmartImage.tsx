@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { adaptiveMaxWidth, getImageAspectRatio, type ImageMeta } from '../imageLayout';
+import type { ImageMeta } from '../imageLayout';
 
 interface SmartImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'width' | 'height'> {
   src: string;
@@ -8,8 +8,8 @@ interface SmartImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>
   wrapperClassName?: string;
   priority?: boolean;
   fill?: boolean;
-  maxHeight?: number | string;
-  animateResize?: boolean;
+  fit?: 'cover' | 'contain';
+  position?: 'top' | 'center' | 'bottom';
 }
 
 const API_IMAGE_PREFIX = '/api/image.php';
@@ -45,27 +45,24 @@ export default function SmartImage({
   className = '',
   priority = false,
   fill = false,
-  maxHeight,
-  animateResize = false,
-  style,
+  fit = 'cover',
+  position = 'top',
   sizes,
   ...rest
 }: SmartImageProps) {
   const [loadedSrc, setLoadedSrc] = useState('');
-  const [measured, setMeasured] = useState<{ src: string; width: number; height: number } | null>(null);
-
   const loaded = Boolean(src) && loadedSrc === src;
-  const naturalWidth = measured?.src === src ? measured.width : Number(meta?.width ?? 0);
-  const naturalHeight = measured?.src === src ? measured.height : Number(meta?.height ?? 0);
-  const ratio = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : undefined;
-  const maxWidth = fill ? undefined : adaptiveMaxWidth(ratio, maxHeight);
   const variants = getApiImageVariants(src);
   const placeholder = meta?.placeholder || '';
 
+  const fitClass = fit === 'contain' ? 'object-contain' : 'object-cover';
+  const positionClass =
+    position === 'center' ? 'object-center' : position === 'bottom' ? 'object-bottom' : 'object-top';
+
   const imgClass = [
-    fill
-      ? 'block w-full h-full object-contain'
-      : 'block w-full h-auto object-contain',
+    'block h-full w-full',
+    fitClass,
+    positionClass,
     'transition-opacity duration-500',
     loaded ? 'opacity-100' : 'opacity-0',
     className,
@@ -80,33 +77,18 @@ export default function SmartImage({
     fetchPriority: priority ? 'high' : undefined,
     decoding: 'async',
     onLoad: (event) => {
-      const image = event.currentTarget;
-      if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-        setMeasured({ src, width: image.naturalWidth, height: image.naturalHeight });
-      }
       setLoadedSrc(src);
       rest.onLoad?.(event);
     },
     className: imgClass,
-    style,
   };
-
-  const widthAttr = naturalWidth > 0 ? naturalWidth : undefined;
-  const heightAttr = naturalHeight > 0 ? naturalHeight : undefined;
 
   const wrapperClass = fill
     ? `absolute inset-0 block h-full w-full overflow-hidden ${wrapperClassName}`
-    : `relative block w-full overflow-hidden ${maxWidth ? 'mx-auto ' : ''}${animateResize ? 'transition-[max-width] duration-500 ease-out ' : ''}${wrapperClassName}`;
-
-  const wrapperStyle: React.CSSProperties | undefined = fill
-    ? undefined
-    : {
-        aspectRatio: ratio ? `${naturalWidth} / ${naturalHeight}` : undefined,
-        maxWidth,
-      };
+    : `relative block h-full w-full overflow-hidden ${wrapperClassName}`;
 
   return (
-    <span className={wrapperClass} style={wrapperStyle}>
+    <span className={wrapperClass}>
       {placeholder && !loaded && (
         <img
           src={placeholder}
@@ -116,20 +98,13 @@ export default function SmartImage({
         />
       )}
       {variants ? (
-        <picture className={fill ? 'block h-full w-full' : 'block w-full'}>
+        <picture className="block h-full w-full">
           {variants.avif && <source type="image/avif" srcSet={variants.avif} sizes={sizes} />}
           {variants.webp && <source type="image/webp" srcSet={variants.webp} sizes={sizes} />}
-          <img
-            {...imgProps}
-            src={src}
-            srcSet={variants.jpeg}
-            sizes={sizes}
-            width={widthAttr}
-            height={heightAttr}
-          />
+          <img {...imgProps} src={src} srcSet={variants.jpeg} sizes={sizes} />
         </picture>
       ) : (
-        <img {...imgProps} src={src} width={widthAttr} height={heightAttr} />
+        <img {...imgProps} src={src} />
       )}
     </span>
   );

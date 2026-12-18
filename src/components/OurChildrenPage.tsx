@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Calendar, Pin, ChevronLeft, ChevronRight, Film, Play, Image as ImageIcon } from 'lucide-react';
+import { Search, X, Calendar, ChevronLeft, ChevronRight, Film, Play, Image as ImageIcon } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import SmartImage from './SmartImage';
-import AdaptiveImageFrame from './AdaptiveImageFrame';
 import {
   ChildrenMemoryPhoto,
   getChildrenMemories,
@@ -135,29 +134,25 @@ export default function OurChildrenPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedPhoto, filtered, selectedImages]);
 
-  const pinnedMemories = filtered.filter((item) => item.pinned);
-  const regularMemories = filtered.filter((item) => !item.pinned);
-  const totalPages = Math.max(1, Math.ceil(regularMemories.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const paged = regularMemories.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const changePage = (next: number) => {
     setPage(Math.min(Math.max(1, next), totalPages));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const renderMemoryCard = (photo: ChildrenMemoryPhoto, featured = false) => (
+  const renderMemoryCard = (photo: ChildrenMemoryPhoto) => (
     <button
       key={photo.id}
       onClick={() => setSelectedPhoto(photo)}
-      className={`card card-hover overflow-hidden flex flex-col w-full text-left group cursor-pointer break-inside-avoid ${
-        featured ? 'ring-2 ring-amber-300/80 shadow-card' : 'mb-3 sm:mb-6 lg:mb-8'
-      }`}
+      className="card card-hover overflow-hidden flex flex-col w-full text-left group cursor-pointer"
     >
-      <div className="relative w-full bg-slate-50 overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
         {photo.video ? (
           <>
             <video
@@ -167,7 +162,7 @@ export default function OurChildrenPage() {
               loop
               playsInline
               preload="metadata"
-              className={`block w-full h-auto object-contain bg-slate-50 pointer-events-none ${featured ? 'max-h-[55vh]' : 'max-h-[80vh]'}`}
+              className="block h-full w-full object-cover object-top bg-slate-100 pointer-events-none"
             />
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-950/65 text-white flex items-center justify-center border border-white/35 shadow-lg">
@@ -180,9 +175,11 @@ export default function OurChildrenPage() {
             src={photo.image}
             alt={photo.title}
             meta={photo.imageMeta?.[0]}
-            maxHeight={featured ? '55vh' : '70vh'}
-            sizes={featured ? '(min-width: 1280px) 1100px, 100vw' : '(min-width: 1280px) 300px, (min-width: 1024px) 30vw, 45vw'}
-            className="object-center group-hover:scale-105 transition-transform duration-500"
+            fill
+            fit="cover"
+            position="top"
+            sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="group-hover:scale-105 transition-transform duration-500"
             referrerPolicy="no-referrer"
           />
         )}
@@ -192,12 +189,6 @@ export default function OurChildrenPage() {
           {photo.video && <Film className="w-3 h-3" aria-hidden="true" />}
           {photo.event}
         </div>
-
-        {photo.pinned && (
-          <div className="absolute top-2 right-2 sm:top-3 sm:right-3 bg-amber-500 text-white w-7 h-7 rounded-full flex items-center justify-center shadow-md">
-            <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-          </div>
-        )}
 
         {!photo.video && getChildrenMemoryImages(photo).length > 1 && (
           <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 inline-flex items-center gap-1 rounded-full bg-slate-950/80 text-white text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 backdrop-blur-md">
@@ -271,27 +262,9 @@ export default function OurChildrenPage() {
         {/* Memory Grid */}
         {filtered.length > 0 ? (
           <>
-            {pinnedMemories.length > 0 && (
-              <section className="space-y-3 sm:space-y-4" aria-label={language === 'am' ? 'የተሰኩ ትዝታዎች' : 'Pinned memories'}>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-amber-600">
-                    <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                  <h2 className="text-sm sm:text-base font-black text-slate-900">
-                    {language === 'am' ? 'የተሰኩ ትዝታዎች' : 'Pinned Memories'}
-                  </h2>
-                </div>
-                <div className={`grid grid-cols-1 ${pinnedMemories.length > 1 ? 'md:grid-cols-2' : ''} gap-4 sm:gap-6`}>
-                  {pinnedMemories.map((photo) => renderMemoryCard(photo, true))}
-                </div>
-              </section>
-            )}
-
-            {paged.length > 0 && (
-              <div className="columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-6 lg:gap-8 [column-fill:balance]">
-                {paged.map((photo) => renderMemoryCard(photo))}
-              </div>
-            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
+              {paged.map((photo) => renderMemoryCard(photo))}
+            </div>
 
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-3 pt-2">
@@ -358,7 +331,7 @@ export default function OurChildrenPage() {
                   </button>
 
                   <div
-                    className="relative flex items-center justify-center w-full min-h-[240px] bg-slate-50 touch-pan-y"
+                    className="relative aspect-[4/3] w-full bg-slate-100 touch-pan-y overflow-hidden"
                     onTouchStart={handleImageTouchStart}
                     onTouchEnd={handleImageTouchEnd}
                   >
@@ -371,7 +344,7 @@ export default function OurChildrenPage() {
                         autoPlay
                         playsInline
                         preload="metadata"
-                        className="max-h-[70vh] h-auto w-auto max-w-full object-contain bg-slate-50"
+                        className="h-full w-full object-contain bg-slate-100"
                       />
                     ) : (
                       <AnimatePresence mode="wait" initial={false}>
@@ -381,13 +354,15 @@ export default function OurChildrenPage() {
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -24 }}
                           transition={{ duration: 0.2 }}
-                          className="w-full"
+                          className="absolute inset-0"
                         >
-                          <AdaptiveImageFrame
+                          <SmartImage
                             src={currentImage}
                             alt={`${selectedPhoto.title}${selectedImages.length > 1 ? ` - ${safeImageIndex + 1}` : ''}`}
                             meta={selectedPhoto.imageMeta?.[safeImageIndex]}
-                            maxHeight="70vh"
+                            fill
+                            fit="cover"
+                            position="top"
                             priority
                             sizes="(min-width: 768px) 42rem, 100vw"
                             referrerPolicy="no-referrer"
@@ -455,7 +430,7 @@ export default function OurChildrenPage() {
                               title={`${selectedPhoto.title} ${index + 1}`}
                               aria-label={`Photo ${index + 1} of ${selectedImages.length}`}
                               aria-current={index === safeImageIndex}
-                              className={`relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                              className={`relative w-20 aspect-[4/3] rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
                                 index === safeImageIndex
                                   ? 'border-pink-500 opacity-100'
                                   : 'border-transparent opacity-55 hover:opacity-100'
@@ -466,7 +441,7 @@ export default function OurChildrenPage() {
                                 alt=""
                                 loading="lazy"
                                 decoding="async"
-                                className="w-full h-full object-contain bg-slate-50"
+                                className="h-full w-full object-cover object-top bg-slate-100"
                                 referrerPolicy="no-referrer"
                               />
                             </button>

@@ -43,26 +43,20 @@ import {
   jdnToEthiopian,
 } from '../ethiopianCalendar';
 import { CHURCH_PLUS_CODE, CHURCH_MAPS_URL } from '../data';
-import { readImageWithMeta, captureVideoPosterResult, uploadVideoFile } from '../imageUpload';
+import { readImageWithMeta, captureVideoPosterResult, uploadVideoFile, MEMORY_IMAGE_ASPECT } from '../imageUpload';
 import type { ImageMeta } from '../imageLayout';
 import SmartImage from './SmartImage';
-import AdaptiveImageFrame from './AdaptiveImageFrame';
 
 interface ChildMemoryImageDraft {
   id: string;
   image: string;
+  original?: string;
   existing?: boolean;
   meta?: ImageMeta;
 }
 
-const MEMORY_CROP_RATIOS: { key: string; label: string; labelAm: string; value: number | null }[] = [
-  { key: 'original', label: 'Original', labelAm: 'ዋናው', value: null },
-  { key: '1:1', label: '1:1', labelAm: '1:1', value: 1 },
-  { key: '4:5', label: '4:5', labelAm: '4:5', value: 4 / 5 },
-  { key: '3:4', label: '3:4', labelAm: '3:4', value: 3 / 4 },
-  { key: '4:3', label: '4:3', labelAm: '4:3', value: 4 / 3 },
-  { key: '16:9', label: '16:9', labelAm: '16:9', value: 16 / 9 },
-  { key: '9:16', label: '9:16', labelAm: '9:16', value: 9 / 16 },
+const MEMORY_CROP_RATIOS: { key: string; label: string; labelAm: string; value: number }[] = [
+  { key: '4:3', label: '4:3', labelAm: '4:3', value: MEMORY_IMAGE_ASPECT },
 ];
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -438,11 +432,11 @@ export default function AdminDashboard({
   const CROP_VIEW = 260;
   const CROP_OUT = 512;
 
-  // Memory photo adjustment tool — lets the admin choose any aspect ratio
-  // (like Instagram) and frame the photo before upload.
+  // Memory photo adjustment tool — lets the admin frame the photo
+  // inside the fixed 4:3 memory image shape before upload.
   const [memCropSrc, setMemCropSrc] = useState('');
   const [memCropTargetId, setMemCropTargetId] = useState<string | null>(null);
-  const [memCropRatioKey, setMemCropRatioKey] = useState('original');
+  const [memCropRatioKey, setMemCropRatioKey] = useState('4:3');
   const [memCropZoom, setMemCropZoom] = useState(1);
   const [memCropDrag, setMemCropDrag] = useState({ x: 0, y: 0 });
   const [memCropImgSize, setMemCropImgSize] = useState({ w: 1, h: 1 });
@@ -872,10 +866,8 @@ export default function AdminDashboard({
   };
 
   const memCropRatioOption = MEMORY_CROP_RATIOS.find((option) => option.key === memCropRatioKey) ?? MEMORY_CROP_RATIOS[0];
-  const memCropAspect = memCropRatioOption.value ?? (memCropImgSize.w / memCropImgSize.h);
-  const memCropView = memCropAspect >= 1
-    ? { w: MEM_CROP_VIEW, h: Math.max(1, Math.round(MEM_CROP_VIEW / memCropAspect)) }
-    : { w: Math.max(1, Math.round(MEM_CROP_VIEW * memCropAspect)), h: MEM_CROP_VIEW };
+  const memCropAspect = memCropRatioOption.value;
+  const memCropView = { w: MEM_CROP_VIEW, h: Math.max(1, Math.round(MEM_CROP_VIEW / memCropAspect)) };
 
   const getMemCropGeom = () => {
     const fit = Math.max(memCropView.w / memCropImgSize.w, memCropView.h / memCropImgSize.h);
@@ -931,7 +923,7 @@ export default function AdminDashboard({
 
   const openMemCropForPhoto = (src: string, targetId: string) => {
     setMemCropTargetId(targetId);
-    setMemCropRatioKey('original');
+    setMemCropRatioKey('4:3');
     setMemCropZoom(1);
     setMemCropDrag({ x: 0, y: 0 });
     setMemCropSrc(src);
@@ -940,13 +932,7 @@ export default function AdminDashboard({
   const closeMemCrop = () => {
     setMemCropSrc('');
     setMemCropTargetId(null);
-    setMemCropRatioKey('original');
-    setMemCropZoom(1);
-    setMemCropDrag({ x: 0, y: 0 });
-  };
-
-  const selectMemCropRatio = (key: string) => {
-    setMemCropRatioKey(key);
+    setMemCropRatioKey('4:3');
     setMemCropZoom(1);
     setMemCropDrag({ x: 0, y: 0 });
   };
@@ -954,9 +940,10 @@ export default function AdminDashboard({
   const applyMemCrop = () => {
     if (!memCropSrc) return;
     const targetId = memCropTargetId;
+    const cropSource = memCropSrc;
     const { dispW, dispH, dx, dy } = getMemCropGeom();
-    const outW = memCropAspect >= 1 ? MEM_CROP_OUT : Math.max(1, Math.round(MEM_CROP_OUT * memCropAspect));
-    const outH = memCropAspect >= 1 ? Math.max(1, Math.round(MEM_CROP_OUT / memCropAspect)) : MEM_CROP_OUT;
+    const outW = MEM_CROP_OUT;
+    const outH = Math.max(1, Math.round(MEM_CROP_OUT / memCropAspect));
     const canvas = document.createElement('canvas');
     canvas.width = outW;
     canvas.height = outH;
@@ -967,7 +954,12 @@ export default function AdminDashboard({
         setNewChildMemImages((prev) =>
           prev.map((item) =>
             item.id === targetId
-              ? { ...item, image: nextImage, meta: nextMeta ?? item.meta }
+              ? {
+                  ...item,
+                  image: nextImage,
+                  original: item.original || cropSource,
+                  meta: nextMeta ?? item.meta,
+                }
               : item
           )
         );
@@ -1255,7 +1247,7 @@ export default function AdminDashboard({
   const handleMemoryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const result = await readImageWithMeta(file, 1280, 0.85);
+    const result = await readImageWithMeta(file, 1280, 0.85, MEMORY_IMAGE_ASPECT);
     if (!result.dataUrl) {
       showFeedback(am ? 'ፎቶውን ማንበብ አልተቻለም።' : 'Could not read that photo. Please try again.');
       return;
@@ -1285,7 +1277,7 @@ export default function AdminDashboard({
     }
     setNewPhotoVideo(result.url);
     if (!newPhotoImage) {
-      const poster = await captureVideoPosterResult(result.url);
+      const poster = await captureVideoPosterResult(result.url, 720, 0.84, MEMORY_IMAGE_ASPECT);
       if (poster.dataUrl) {
         setNewPhotoImage(poster.dataUrl);
         setNewPhotoImageMeta(
@@ -1356,7 +1348,7 @@ export default function AdminDashboard({
         showFeedback(am ? 'እባክዎ ለዚህ ትዝታ ፎቶ ወይም ቪዲዮ ይስቀሉ።' : 'Please upload a photo or video for this memory first.');
         return;
       }
-      const poster = await captureVideoPosterResult(video);
+      const poster = await captureVideoPosterResult(video, 720, 0.84, MEMORY_IMAGE_ASPECT);
       if (!poster.dataUrl) {
         showFeedback(am ? 'የቪዲዮ ፖስተር ማውጣት አልተቻለም።' : 'Could not generate a video poster. Please try another video.');
         return;
@@ -1414,7 +1406,7 @@ export default function AdminDashboard({
     }
     setNewChildMemVideo(result.url);
     if (!newChildMemImages.length) {
-      const poster = await captureVideoPosterResult(result.url);
+      const poster = await captureVideoPosterResult(result.url, 720, 0.84, MEMORY_IMAGE_ASPECT);
       if (poster.dataUrl) {
         setNewChildMemImages([{
           id: `poster-${Date.now()}`,
@@ -1481,11 +1473,12 @@ export default function AdminDashboard({
     const stamp = Date.now();
     const nextItems: ChildMemoryImageDraft[] = [];
     for (let index = 0; index < files.length; index += 1) {
-      const result = await readImageWithMeta(files[index], 1400, 0.82);
+      const result = await readImageWithMeta(files[index], 1400, 0.82, MEMORY_IMAGE_ASPECT);
       if (!result.dataUrl) continue;
       nextItems.push({
         id: `draft-${stamp}-${index}-${Math.random().toString(36).slice(2, 6)}`,
         image: result.dataUrl,
+        original: result.originalDataUrl || result.dataUrl,
         meta: result.width > 0 && result.height > 0
           ? { width: result.width, height: result.height }
           : undefined,
@@ -2626,16 +2619,18 @@ export default function AdminDashboard({
                                 onDragEnd={() => setDraggingChildMemoryDraftId(null)}
                                 className={`relative rounded-xl overflow-hidden border border-pink-200 bg-slate-100 cursor-grab active:cursor-grabbing transition-opacity ${draggingChildMemoryDraftId === item.id ? 'opacity-50' : ''}`}
                               >
-                                <AdaptiveImageFrame
-                                  src={item.image}
-                                  alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
-                                  meta={item.meta}
-                                  maxHeight="18rem"
-                                  frameClassName="bg-slate-50"
-                                  className="pointer-events-none select-none"
-                                  sizes="(min-width: 640px) 25vw, 50vw"
-                                  draggable={false}
-                                >
+                                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                                  <SmartImage
+                                    src={item.image}
+                                    alt={`${am ? 'የትዝታ ፎቶ' : 'Memory photo'} ${index + 1}`}
+                                    meta={item.meta}
+                                    fill
+                                    fit="cover"
+                                    position="top"
+                                    sizes="(min-width: 640px) 25vw, 50vw"
+                                    className="pointer-events-none select-none"
+                                    draggable={false}
+                                  />
                                   <button
                                     type="button"
                                     onClick={() => removeChildMemoryDraftImage(item.id)}
@@ -2647,7 +2642,7 @@ export default function AdminDashboard({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => openMemCropForPhoto(item.image, item.id)}
+                                    onClick={() => openMemCropForPhoto(item.original || item.image, item.id)}
                                     className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-pink-50 text-pink-700 px-2.5 py-1.5 text-[11px] font-bold shadow-md"
                                   >
                                     <CropIcon className="w-3.5 h-3.5" aria-hidden="true" /> {am ? 'አስተካክል' : 'Adjust'}
@@ -2657,7 +2652,7 @@ export default function AdminDashboard({
                                       {am ? 'የቪዲዮ ፖስተር' : 'Video poster'}
                                     </span>
                                   )}
-                                </AdaptiveImageFrame>
+                                </div>
                                 <div className="flex items-center justify-between gap-1 border-t border-pink-200 bg-white px-1.5 py-1">
                                   <button
                                     type="button"
@@ -2798,7 +2793,7 @@ export default function AdminDashboard({
                     </form>
                   )}
 
-                  {/* Memory photo adjustment (aspect ratio preview matching the main page) */}
+                  {/* Memory photo adjustment (fixed 4:3 crop matching the main page) */}
                   {memCropSrc && (
                     <div className="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
                       <div className="bg-white rounded-3xl w-full max-w-md p-4 sm:p-5 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto">
@@ -2809,8 +2804,8 @@ export default function AdminDashboard({
                             </p>
                             <p className="text-xs text-slate-500 font-medium">
                               {am
-                                ? 'ይጎትቱ እና ያስፋፉ። የፈለጉትን ቅርጽ ይምረጡ — ፎቶው በትዝታ ገጹ ላይ በዚህ ቅርጽ ይታያል።'
-                                : 'Drag to move and zoom. Choose the shape you want — the photo keeps this shape on the Memories page.'}
+                                ? 'ይጎትቱ እና ያስፋፉ። ፎቶው በ4:3 ቅርጽ ይታያል።'
+                                : 'Drag to move and zoom inside the 4:3 frame used on the Memories page.'}
                             </p>
                           </div>
                           <button
@@ -2829,19 +2824,12 @@ export default function AdminDashboard({
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {MEMORY_CROP_RATIOS.map((option) => (
-                              <button
+                              <span
                                 key={option.key}
-                                type="button"
-                                onClick={() => selectMemCropRatio(option.key)}
-                                aria-pressed={memCropRatioKey === option.key}
-                                className={`min-h-9 rounded-full px-3 text-xs font-bold border transition-colors ${
-                                  memCropRatioKey === option.key
-                                    ? 'bg-pink-600 text-white border-pink-600'
-                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-pink-50 hover:border-pink-200'
-                                }`}
+                                className="min-h-9 inline-flex items-center rounded-full px-3 text-xs font-bold border bg-pink-50 text-pink-700 border-pink-200"
                               >
                                 {am ? option.labelAm : option.label}
-                              </button>
+                              </span>
                             ))}
                           </div>
                         </div>
@@ -2977,14 +2965,16 @@ export default function AdminDashboard({
                               </span>
                             </>
                           ) : (
-                            <AdaptiveImageFrame
-                              src={m.image}
-                              alt={m.title}
-                              meta={m.imageMeta?.[0]}
-                              maxHeight="20rem"
-                              frameClassName="bg-slate-50"
-                              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
-                            >
+                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                              <SmartImage
+                                src={m.image}
+                                alt={m.title}
+                                meta={m.imageMeta?.[0]}
+                                fill
+                                fit="cover"
+                                position="top"
+                                sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+                              />
                               <span className="absolute top-2 left-2 badge-pink !px-2 !py-0.5 text-[11px] shadow-md flex items-center gap-1">
                                 {m.event}
                               </span>
@@ -2994,7 +2984,7 @@ export default function AdminDashboard({
                                   {getChildrenMemoryImages(m).length}
                                 </span>
                               )}
-                            </AdaptiveImageFrame>
+                            </div>
                           )}
                         </div>
                         <div className="p-3 space-y-1 text-left">
@@ -3193,14 +3183,15 @@ export default function AdminDashboard({
                             <Camera className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" /> Memory Photo (Upload)
                           </span>
                           <div className="flex flex-wrap items-center gap-3">
-                            <div className="w-24 h-16 rounded-lg overflow-hidden border border-indigo-200 bg-slate-50 flex items-center justify-center shrink-0">
+                            <div className="relative w-24 h-16 rounded-lg overflow-hidden border border-indigo-200 bg-slate-50 flex items-center justify-center shrink-0">
                               {newPhotoImage ? (
-                                <AdaptiveImageFrame
+                                <SmartImage
                                   src={newPhotoImage}
                                   alt="Memory preview"
                                   meta={newPhotoImageMeta}
-                                  maxHeight="4rem"
-                                  frameClassName="bg-slate-50"
+                                  fill
+                                  fit="cover"
+                                  position="top"
                                   sizes="96px"
                                 />
                               ) : (
@@ -3280,14 +3271,17 @@ export default function AdminDashboard({
                             />
                           </div>
                         ) : (
-                          <AdaptiveImageFrame
-                            src={p.image}
-                            alt={p.title}
-                            meta={p.imageMeta?.[0]}
-                            maxHeight="18rem"
-                            frameClassName="bg-slate-50"
-                            sizes="(min-width: 640px) 30vw, 100vw"
-                          />
+                          <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                            <SmartImage
+                              src={p.image}
+                              alt={p.title}
+                              meta={p.imageMeta?.[0]}
+                              fill
+                              fit="cover"
+                              position="top"
+                              sizes="(min-width: 640px) 30vw, 100vw"
+                            />
+                          </div>
                         )}
                         <div className="p-3 space-y-1 text-left">
                           <span className="badge-indigo !px-2 !py-0.5 text-[11px]">
@@ -3965,12 +3959,10 @@ onClick={() => copyTextToClipboard('1600160000960', 'berhan')}
 
               <div className="p-4 sm:p-5 space-y-4 max-h-[70dvh] sm:max-h-[75vh] overflow-auto bg-slate-50">
                 {detailViewer.screenshot ? (
-                  <AdaptiveImageFrame
+                  <img
                     src={detailViewer.screenshot}
                     alt={detailViewer.title}
-                    maxHeight="55vh"
-                    frameClassName="rounded-2xl bg-white border border-slate-200"
-                    sizes="(min-width: 768px) 42rem, 100vw"
+                    className="mx-auto block max-h-[55vh] w-auto max-w-full rounded-2xl border border-slate-200 bg-white object-contain"
                   />
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
