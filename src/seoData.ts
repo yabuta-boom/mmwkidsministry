@@ -19,7 +19,7 @@ export const SITE_URL = 'https://mmwnextgen.com/';
 export const SITE_LOGO = 'https://mmwnextgen.com/efgbc_logo_1637868677.png';
 export const SITE_ALTERNATE_NAME = 'የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን';
 export const SITE_DESCRIPTION =
-  'Support 100+ children in Addis Ababa with meals, clothing, and biblical education. Help build our Kingdom Academy with Ethiopia Meshualkiya Full Gospel Believer Local Church.';
+  'Our plan is to support 100+ children at Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School with daily meals, clothing, and godly education if the needed support is raised.';
 export const SITE_EMAIL = 'admin@mmwnextgen.com';
 export const SITE_PHONE = '+251907082821';
 export const SITE_SAME_AS = ['https://t.me/MMWsundayschool'];
@@ -76,14 +76,14 @@ export const PAGE_IMAGES: Record<SeoRouteKey, PageImage> = {
 export const PAGE_SEO: Record<SeoRouteKey, Record<SeoLanguage, PageSeo>> = {
   home: {
     en: {
-      title: `${SITE_NAME} | Sunday School & Kids Ministry`,
+      title: `${SITE_NAME} | Sunday School & Kids and Teen Ministry`,
       description:
-        'Support 100+ children in Addis Ababa with meals, clothing, and biblical education. Help build our Kingdom Academy with Ethiopia Meshualkiya Full Gospel Believer Local Church.',
+        'Our plan is to support 100+ children at Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School with daily meals, clothing, and godly education if the needed support is raised.',
     },
     am: {
-      title: `የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን | የልጆች አገልግሎት`,
+      title: `የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን | የልጆች እና ታዳጊዎች አገልግሎት`,
       description:
-        'በአዲስ አበባ ከ100 በላይ ህፃናትን በምግብ፣ በልብስና በመጽሐፍ ቅዱስ ትምህርት ይደግፉ። የኪዳን አካዳሚ ግንባታችንን ይደግፉ።',
+        'የእኛ ዕቅድ የኢትዮጵያ መሿለኪያ ሙሉ ወንጌል አማኞች አጥቢያ ቤተክርስቲያን ሰንበት ትምህርት ቤት ከ100 በላይ ህፃናትን በዕለት ምግብ፣ በልብስና በእግዚአብሔር ትምህርት መደገፍ ነው፤ የሚያስፈልገው ድጋፍ ሲሰበሰብ።',
     },
   },
   children: {

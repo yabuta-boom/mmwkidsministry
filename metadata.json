@@ -1,6 +1,6 @@
 {
   "name": "Ethiopia Meshualkiya Full Gospel Believer Local Church",
-  "description": "An interactive digital fundraising platform to support over 100 vulnerable children at Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School with food, clothes, and education.",
+  "description": "A fundraising platform for the planned support of 100+ children at Ethiopia Meshualkiya Full Gospel Believer Local Church Sunday School with food, clothes, and education, if the needed support is raised.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

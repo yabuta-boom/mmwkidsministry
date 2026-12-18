@@ -2448,7 +2448,7 @@ export default function AdminDashboard({
                       <p className="text-xs sm:text-sm text-slate-500 mt-1">
                         {am
                           ? 'ብዙ ፎቶዎችን ይምረጡ፤ ከማስቀመጥዎ በፊት ቅደም ተከተላቸውን ይቀይሩ። የመጀመሪያው ፎቶ ዋና ፎቶ ይሆናል። የመነሻ ገጹ ሰሌዳ በየወሩ በራስ-ሰር እስከ 10 ፎቶዎችን ከዚህ ይመርጣል።'
-                          : 'Choose several photos and change their order before saving. The first photo is the cover. The home billboard automatically picks up to 10 photos from here and changes them every Ethiopian month.'}
+                          : 'Choose several photos and change their order before saving. The first photo is the cover. The home billboard automatically picks up to 10 photos from here and refreshes the selection every 24 hours.'}
                       </p>
                     </div>
 

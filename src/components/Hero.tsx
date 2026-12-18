@@ -4,7 +4,7 @@ import { Heart, School, Coins, Target } from 'lucide-react';
 import { useLanguage } from '../LanguageContext';
 import { useIsDesktop } from '../hooks/useIsDesktop';
 import { ChildrenMemoryPhoto, getChildrenMemories, getChildrenMemoryImages, subscribeChildrenMemories } from '../childrenGalleryStore';
-import { billboardMonthKey, selectMonthlyBillboard } from '../monthlyBillboard';
+import { billboardDayKey, selectDailyBillboard } from '../monthlyBillboard';
 import SmartImage from './SmartImage';
 
 interface HeroProps {
@@ -38,17 +38,17 @@ export default function Hero({
     return subscribeChildrenMemories(() => setChildrenMemories(getChildrenMemories()));
   }, []);
 
-  // Refresh the automatic monthly selection when the Ethiopian month rolls over,
+  // Refresh the automatic daily selection when the day rolls over,
   // even if the page stays open in a browser tab.
   const [billboardDate, setBillboardDate] = useState(() => new Date());
   useEffect(() => {
-    const refreshMonth = () => {
+    const refreshDay = () => {
       const now = new Date();
-      setBillboardDate((prev) => (billboardMonthKey(prev) === billboardMonthKey(now) ? prev : now));
+      setBillboardDate((prev) => (billboardDayKey(prev) === billboardDayKey(now) ? prev : now));
     };
-    const timer = window.setInterval(refreshMonth, 60 * 60 * 1000);
+    const timer = window.setInterval(refreshDay, 60 * 60 * 1000);
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') refreshMonth();
+      if (document.visibilityState === 'visible') refreshDay();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
@@ -71,7 +71,7 @@ export default function Hero({
   }, [childrenMemories]);
 
   const billboardPhotos = useMemo(() => {
-    return selectMonthlyBillboard(billboardCandidates, billboardDate).map((m) => ({
+    return selectDailyBillboard(billboardCandidates, billboardDate).map((m) => ({
       id: m.id,
       url: m.image,
       caption: m.title,

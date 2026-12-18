@@ -28,18 +28,18 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-export function billboardMonthKey(date: Date = new Date()): string {
+export function billboardDayKey(date: Date = new Date()): string {
   const eth = dateToEthiopian(date);
-  if (eth) return `${eth.year}-${eth.month}`;
-  return `${date.getFullYear()}-${date.getMonth() + 1}`;
+  if (eth) return `${eth.year}-${eth.month}-${eth.day}`;
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
 /**
  * Pick up to 10 distinct photo memories for the home billboard.
- * The same month always gets the same selection; a new Ethiopian month gets a
- * fresh selection automatically. Videos are never used as billboard photos.
+ * The same day always gets the same selection; a new day gets a fresh selection
+ * automatically. Videos are never used as billboard photos.
  */
-export function selectMonthlyBillboard<T extends BillboardPhoto>(
+export function selectDailyBillboard<T extends BillboardPhoto>(
   memories: T[],
   date: Date = new Date()
 ): T[] {
@@ -54,7 +54,7 @@ export function selectMonthlyBillboard<T extends BillboardPhoto>(
   }
   if (eligible.length === 0) return [];
 
-  const random = seededRandom(hashString(`mmw-billboard-${billboardMonthKey(date)}`));
+  const random = seededRandom(hashString(`mmw-billboard-day-${billboardDayKey(date)}`));
   const shuffled = [...eligible];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(random() * (index + 1));
