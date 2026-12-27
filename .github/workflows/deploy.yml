@@ -93,6 +93,10 @@ jobs:
           retry rsync -az --delete -e ssh server/api/ mmw-deploy:public_html/api/
           retry rsync -az -e ssh --exclude='.env' --exclude='config.php' --exclude='messages/' server/private/ mmw-deploy:.mmw/
 
+      - name: Remove unrelated public files
+        run: |
+          ssh mmw-deploy 'cd "$HOME/public_html" && rm -rf -- am "Meshualekia-Church-Website (2).zip" README.txt church-logo.png worship.webp services.html departments.html contact.html giving.html style.css script.js'
+
       - name: Fix permissions
         run: |
           ssh mmw-deploy 'chmod 755 "$HOME/public_html" "$HOME/public_html/assets" "$HOME/public_html/api" "$HOME/public_html/api/admin"; find "$HOME/public_html/api" -type f -name "*.php" -exec chmod 644 {} +; chmod 644 "$HOME/public_html/index.html" "$HOME/.mmw/bootstrap.php" "$HOME/.mmw/mailer.php" "$HOME/.mmw/store.php" "$HOME/.mmw/schema.sql" "$HOME/.mmw/seed.json" "$HOME/.mmw/migrate.php"; [ -f "$HOME/.mmw/config.php" ] && chmod 600 "$HOME/.mmw/config.php"; mkdir -p "$HOME/.mmw/messages"; chmod 700 "$HOME/.mmw/messages"; if [ -f "$HOME/.mmw/messages/contact-log.jsonl" ]; then chmod 600 "$HOME/.mmw/messages/contact-log.jsonl"; fi'
