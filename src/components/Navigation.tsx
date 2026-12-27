@@ -59,7 +59,7 @@ export default function Navigation({
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl overflow-hidden ring-1 ring-slate-200 shadow-md shadow-slate-900/10 bg-white transition-transform group-hover:scale-105 shrink-0">
               <img src={churchLogo} alt="Ethiopian Full Gospel Believers Church logo" decoding="async" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
-            <div className="min-w-0 max-w-[132px] sm:max-w-[320px] xl:max-w-[340px]">
+            <div className="min-w-0 max-w-[132px] sm:max-w-[320px] lg:max-w-[175px] xl:max-w-[300px] 2xl:max-w-[360px]">
               <span className="sm:hidden block text-xs font-extrabold text-slate-900 tracking-tight uppercase leading-tight truncate">{t('nav.brand_short')}</span>
               <span className="sm:hidden block text-[9px] text-slate-500 font-bold tracking-wide uppercase mt-0.5 leading-tight truncate">{t('nav.church_sub_short')}</span>
               <span className="hidden sm:block text-[15px] font-extrabold text-slate-900 tracking-tight uppercase leading-none truncate">{t('nav.church_name')}</span>
@@ -68,7 +68,7 @@ export default function Navigation({
           </button>
 
           {/* Desktop Navigation Bar */}
-          <div className="hidden xl:flex items-center gap-1 text-sm font-semibold text-slate-600 shrink-0">
+          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-sm font-semibold text-slate-600 shrink-0">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const isActive = activeTab === id;
               return (
@@ -76,11 +76,11 @@ export default function Navigation({
                   key={id}
                   onClick={() => handleNavClick(id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 px-2 py-2 xl:gap-2 xl:px-3 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                     isActive ? 'text-indigo-700 bg-indigo-50 font-bold' : 'hover:text-indigo-700 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" aria-hidden="true" />
                   {t(label)}
                 </button>
               );
@@ -88,13 +88,13 @@ export default function Navigation({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0">
 
             {/* Membership Button */}
             <button
               onClick={onOpenMembership}
               aria-label={currentUser ? `${t('nav.partner')}: ${currentUser.name}` : t('nav.become_member')}
-              className={`btn rounded-full min-h-10 sm:min-h-11 px-2.5 sm:px-3.5 text-xs sm:text-sm whitespace-nowrap shrink-0 ${
+              className={`btn rounded-full min-h-10 sm:min-h-11 px-2.5 lg:px-2.5 xl:px-3.5 text-xs xl:text-sm whitespace-nowrap shrink-0 ${
                 currentUser
                   ? 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
                   : 'bg-slate-900 text-white hover:bg-slate-800'
@@ -102,15 +102,15 @@ export default function Navigation({
             >
               {currentUser ? (
                 <>
-                  <User className="w-4 h-4 text-amber-600" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('nav.partner')}: {currentUser.name.split(' ')[0]}</span>
-                  <span className="sm:hidden">{t('nav.partner')}</span>
+                  <User className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                  <span className="hidden xl:inline">{t('nav.partner')}: {currentUser.name.split(' ')[0]}</span>
+                  <span className="xl:hidden">{t('nav.partner')}</span>
                 </>
               ) : (
                 <>
-                  <HandHeart className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('nav.become_member')}</span>
-                  <span className="sm:hidden">{t('nav.join_short')}</span>
+                  <HandHeart className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                  <span className="hidden xl:inline">{t('nav.become_member')}</span>
+                  <span className="xl:hidden">{t('nav.join_short')}</span>
                 </>
               )}
             </button>
@@ -118,16 +118,16 @@ export default function Navigation({
             {/* Donate CTA */}
             <button
               onClick={onNavigateToDonate}
-              className="btn btn-primary rounded-full px-3 sm:px-5 min-h-10 sm:min-h-11 text-xs sm:text-sm whitespace-nowrap shrink-0"
+              className="btn btn-primary rounded-full px-3 xl:px-5 min-h-10 sm:min-h-11 text-xs xl:text-sm whitespace-nowrap shrink-0"
             >
-              <span className="sm:hidden">{t('nav.donate_short')}</span>
-              <span className="hidden sm:inline">{t('nav.donate')}</span>
+              <span className="hidden xl:inline">{t('nav.donate')}</span>
+              <span className="xl:hidden">{t('nav.donate_short')}</span>
             </button>
 
             {/* Mobile Menu Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer shrink-0"
+              className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer shrink-0"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -141,7 +141,7 @@ export default function Navigation({
 
       {/* Mobile Nav Drawer */}
       {mobileMenuOpen && (
-        <div className="xl:hidden absolute inset-x-0 top-full bg-white border-t border-slate-100 shadow-2xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
+        <div className="lg:hidden absolute inset-x-0 top-full bg-white border-t border-slate-100 shadow-2xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           <div className="px-4 sm:px-6 pt-4 pb-6">
             <p className="px-1 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{t('nav.mini_menu_label')}</p>
             <div className="space-y-1.5">
